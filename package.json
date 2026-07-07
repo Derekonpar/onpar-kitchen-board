@@ -1,0 +1,26 @@
+{
+  "name": "onpar-kitchen-board",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "clean": "rm -rf .next",
+    "dev": "next dev",
+    "dev:clean": "npm run clean && npm run dev",
+    "build": "next build",
+    "start": "next start",
+    "discover:gotab-kitchen": "node scripts/discover-gotab-kitchen.mjs"
+  },
+  "dependencies": {
+    "dotenv": "^16.5.0",
+    "next": "^15.3.3",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.21",
+    "@types/react": "^19.1.6",
+    "@types/react-dom": "^19.1.5",
+    "typescript": "^5.8.3"
+  }
+}

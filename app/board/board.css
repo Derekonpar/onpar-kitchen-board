@@ -1,0 +1,412 @@
+/* Kitchen queue — flat/lib style: flat, bold, high-contrast */
+
+.board-page {
+  --board-bg: #0c0c0c;
+  --board-surface: #141414;
+  --board-border: #2a2a2a;
+  --board-border-strong: #3d3d3d;
+  --board-text: #ffffff;
+  --board-muted: #8a8a8a;
+  --board-dim: #5c5c5c;
+  --board-accent: #ffffff;
+  --board-ready: #f2f2f2;
+
+  min-height: 100vh;
+  padding: 28px 32px 48px;
+  color: var(--board-text);
+  background: var(--board-bg);
+  font-family: var(--font-board), "Helvetica Neue", Arial, sans-serif;
+  font-weight: 600;
+  -webkit-font-smoothing: antialiased;
+}
+
+.board-page .board-shell {
+  max-width: 1480px;
+  margin: 0 auto;
+}
+
+/* Header */
+.board-page .board-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 28px;
+  padding-bottom: 20px;
+  border-bottom: 2px solid var(--board-border-strong);
+}
+
+.board-page .board-brand {
+  --board-logo-height: clamp(2.75rem, 5.5vw, 4.25rem);
+  --board-title-size: clamp(0.95rem, 1.5vw, 1.2rem);
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.board-page .board-brand__logo {
+  display: block;
+  width: auto;
+  height: var(--board-logo-height);
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
+.board-page .board-brand__title {
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-on-par), "Playfair Display", Georgia, serif;
+  font-size: var(--board-title-size);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  transform: translateY(0.3rem);
+  color: var(--board-text);
+}
+
+.board-page .board-header__status {
+  color: var(--board-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.board-page .board-sync {
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 0;
+}
+
+.board-page .board-error {
+  color: #e05555;
+}
+
+/* Tabs */
+.board-page .board-tabs {
+  display: inline-flex;
+  gap: 0;
+  padding: 0;
+  margin-bottom: 32px;
+  border: 2px solid var(--board-border-strong);
+  border-radius: 0;
+  background: var(--board-surface);
+}
+
+.board-page .board-tab {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--board-muted);
+  padding: 12px 28px;
+  border-radius: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 800;
+  font-size: 0.82rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  border-right: 2px solid var(--board-border-strong);
+}
+
+.board-page .board-tab:last-child {
+  border-right: 0;
+}
+
+.board-page .board-tab.active {
+  color: var(--board-bg);
+  background: var(--board-text);
+  box-shadow: none;
+}
+
+.board-page .board-tab__count {
+  min-width: 22px;
+  padding: 2px 6px;
+  border-radius: 0;
+  background: rgba(0, 0, 0, 0.12);
+  font-size: 0.75rem;
+  font-weight: 900;
+  text-align: center;
+}
+
+.board-page .board-tab.active .board-tab__count {
+  background: rgba(0, 0, 0, 0.2);
+}
+
+/* Sections */
+.board-page .board-section {
+  margin-bottom: 36px;
+}
+
+.board-page .board-section__title {
+  display: block;
+  margin: 0 0 16px;
+  padding: 10px 0;
+  font-size: clamp(1.1rem, 2vw, 1.45rem);
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--board-text);
+  border-bottom: 2px solid var(--board-border-strong);
+}
+
+.board-page .board-section__title::before {
+  display: none;
+}
+
+.board-page .board-section__title--ready {
+  color: var(--board-text);
+}
+
+.board-page .board-section__note {
+  margin: -8px 0 16px;
+  color: var(--board-dim);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Grid & cards */
+.board-page .board-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 2px;
+  background: var(--board-border);
+  border: 2px solid var(--board-border-strong);
+}
+
+.board-page .board-card {
+  border-radius: 0;
+  padding: 20px 22px;
+  border: 0;
+  background: var(--board-surface);
+  box-shadow: none;
+  position: relative;
+  overflow: visible;
+  animation: none;
+}
+
+.board-page .board-card::after {
+  display: none;
+}
+
+.board-page .board-card--ready {
+  background: #1a1a1a;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.board-page .board-card--preparing {
+  background: var(--board-surface);
+}
+
+.board-page .board-card--completed {
+  opacity: 0.72;
+}
+
+.board-page .board-card__header {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 16px;
+  align-items: start;
+  margin-bottom: 14px;
+}
+
+.board-page .board-card__number {
+  grid-row: span 2;
+  align-self: center;
+  font-size: clamp(2.4rem, 4vw, 3.2rem);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: var(--board-text);
+  text-shadow: none;
+  min-width: 72px;
+}
+
+.board-page .board-card__meta strong {
+  display: block;
+  font-size: clamp(1.35rem, 2.2vw, 1.75rem);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+
+.board-page .board-card__meta span {
+  color: var(--board-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.board-page .board-badge {
+  display: none;
+}
+
+/* Timer */
+.board-page .board-elapsed {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--board-border);
+  border-bottom: 1px solid var(--board-border);
+  background: none;
+  border-radius: 0;
+}
+
+.board-page .board-elapsed__label {
+  color: var(--board-dim);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.board-page .board-elapsed__value {
+  font-size: clamp(1.6rem, 3vw, 2rem);
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--board-text);
+  text-shadow: none;
+  animation: none;
+}
+
+.board-page .board-card--ready .board-elapsed {
+  border-color: var(--board-border);
+  background: none;
+}
+
+.board-page .board-card--ready .board-elapsed__value {
+  color: var(--board-text);
+}
+
+.board-page .board-elapsed--frozen .board-elapsed__value {
+  color: var(--board-muted);
+}
+
+/* Items */
+.board-page .board-card__items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0;
+}
+
+.board-page .board-card__items li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  align-items: baseline;
+  padding: 10px 0;
+  border-radius: 0;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--board-border);
+}
+
+.board-page .board-card__items li:last-child {
+  border-bottom: 0;
+}
+
+.board-page .board-item-qty {
+  font-weight: 900;
+  color: var(--board-muted);
+  font-size: 0.95rem;
+}
+
+.board-page .board-item-name {
+  font-size: clamp(1rem, 1.6vw, 1.1rem);
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--board-ready);
+}
+
+.board-page .board-item-mod {
+  grid-column: 2;
+  color: var(--board-dim);
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+.board-page .board-card__footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--board-border);
+  color: var(--board-dim);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Empty state */
+.board-page .board-empty {
+  text-align: center;
+  padding: 72px 24px;
+  border: 2px solid var(--board-border-strong);
+  border-radius: 0;
+  background: var(--board-surface);
+}
+
+.board-page .board-empty h2 {
+  margin: 0 0 8px;
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--board-text);
+  background: none;
+  -webkit-background-clip: unset;
+  background-clip: unset;
+}
+
+.board-page .board-empty p {
+  margin: 0;
+  color: var(--board-muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+@media (max-width: 720px) {
+  .board-page {
+    padding: 16px;
+  }
+
+  .board-page .board-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .board-page .board-header__status {
+    text-align: left;
+  }
+
+  .board-page .board-brand {
+    --board-logo-height: clamp(2.25rem, 9vw, 3rem);
+    --board-title-size: clamp(0.85rem, 2.6vw, 1rem);
+    gap: 14px;
+  }
+
+  .board-page .board-tab {
+    padding: 10px 16px;
+    font-size: 0.72rem;
+  }
+
+  .board-page .board-grid {
+    grid-template-columns: 1fr;
+  }
+}

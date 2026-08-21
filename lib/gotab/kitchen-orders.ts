@@ -1,5 +1,6 @@
 import { isFoodMenuCategory } from "@/lib/food-categories";
 import { gotabGraphQL } from "./client";
+import { formatGuestDisplayName } from "./guest-name";
 import { getGoTabNumericLocationId } from "./location";
 import { elapsedSecondsBetween, parseGoTabTimestamp } from "./time";
 
@@ -307,7 +308,7 @@ function mapOrder(
   return {
     orderUuid: order.orderUuid,
     orderNumber: order.orderSequenceNumber,
-    guestName: cleanGuestName(order.name) || "Guest",
+    guestName: formatGuestDisplayName(cleanGuestName(order.name)),
     spotName: order.spot?.name?.trim() || null,
     status: order.status,
     boardStatus,

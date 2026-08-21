@@ -2,12 +2,8 @@
 
 import Image from "next/image";
 import { useCallback, useEffect, useState } from "react";
-import {
-  elapsedSecondsBetween,
-  formatElapsed,
-  formatLocalTime,
-  parseGoTabTimestamp,
-} from "@/lib/gotab/time";
+import { formatGuestDisplayName } from "@/lib/gotab/guest-name";
+import { parseGoTabTimestamp } from "@/lib/gotab/time";
 
 type BoardTab = "active" | "past";
 
@@ -81,98 +77,80 @@ function statusLabel(status: GuestKitchenOrder["boardStatus"]): string {
   }
 }
 
-function ElapsedTimer({
-  startIso,
-  endIso,
-  referenceIso,
-  live = false,
-  label,
-}: {
-  startIso: string | null;
-  endIso?: string | null;
-  referenceIso?: string | null;
-  live?: boolean;
-  label?: string;
-}) {
-  const [now, setNow] = useState<number | null>(() => parseGoTabTimestamp(referenceIso));
+function formatQueuePosition(position: number): string {
+  const lastTwoDigits = position % 100;
+  if (lastTwoDigits >= 11 && lastTwoDigits <= 13) return `${position}th`;
 
-  useEffect(() => {
-    if (!live || !startIso) return;
-    const referenceMs = parseGoTabTimestamp(referenceIso);
-    const offsetMs = referenceMs == null ? 0 : referenceMs - Date.now();
-    const tick = () => setNow(Date.now() + offsetMs);
-    tick();
-    const timer = window.setInterval(tick, 1000);
-    return () => window.clearInterval(timer);
-  }, [live, referenceIso, startIso]);
+  switch (position % 10) {
+    case 1:
+      return `${position}st`;
+    case 2:
+      return `${position}nd`;
+    case 3:
+      return `${position}rd`;
+    default:
+      return `${position}th`;
+  }
+}
 
-  if (!startIso) return null;
+function compareQueueOrder(a: GuestKitchenOrder, b: GuestKitchenOrder): number {
+  const aPlacedAt = parseGoTabTimestamp(a.placedAt);
+  const bPlacedAt = parseGoTabTimestamp(b.placedAt);
 
-  const startMs = parseGoTabTimestamp(startIso);
-  if (startMs == null) return null;
+  if (aPlacedAt != null && bPlacedAt != null && aPlacedAt !== bPlacedAt) {
+    return aPlacedAt - bPlacedAt;
+  }
+  if (aPlacedAt != null) return -1;
+  if (bPlacedAt != null) return 1;
 
-  const endMs = endIso ? parseGoTabTimestamp(endIso) : live ? now : null;
-  if (endMs == null) return null;
-
-  const seconds = Math.max(0, Math.floor((endMs - startMs) / 1000));
-
-  return (
-    <div className="board-elapsed" aria-live="off">
-      {label ? <span className="board-elapsed__label">{label}</span> : null}
-      <span className="board-elapsed__value">{formatElapsed(seconds)}</span>
-    </div>
-  );
+  if (a.orderNumber != null && b.orderNumber != null && a.orderNumber !== b.orderNumber) {
+    return a.orderNumber - b.orderNumber;
+  }
+  if (a.orderNumber != null) return -1;
+  if (b.orderNumber != null) return 1;
+  return a.orderUuid.localeCompare(b.orderUuid);
 }
 
 function OrderCard({
   order,
-  referenceIso,
-  variant = "active",
+  queuePosition,
+  queueTotal,
 }: {
   order: GuestKitchenOrder;
-  referenceIso: string | null;
-  variant?: "active" | "past";
+  queuePosition?: number;
+  queueTotal?: number;
 }) {
-  const readyLabel = formatLocalTime(order.readyBy);
-  const orderedLabel = formatLocalTime(order.placedAt);
-  const completedLabel = formatLocalTime(order.completedAt);
-  const isLive = variant === "active" && order.boardStatus !== "scheduled";
-  const frozenSeconds =
-    order.elapsedSeconds ??
-    (order.placedAt && order.completedAt
-      ? elapsedSecondsBetween(order.placedAt, order.completedAt)
-      : null);
-
+  const displayName = formatGuestDisplayName(order.guestName);
+  const queueLabel =
+    order.boardStatus === "preparing" && queuePosition
+      ? formatQueuePosition(queuePosition)
+      : null;
   return (
-    <article className={`board-card board-card--${order.boardStatus}`}>
+    <article
+      className={`board-card board-card--${order.boardStatus}`}
+      aria-label={`${displayName}${order.orderNumber != null ? `, order ${order.orderNumber}` : ""}${queuePosition && queueTotal ? `, current preparation queue position ${queuePosition} of ${queueTotal}` : ""}, ${statusLabel(order.boardStatus)}`}
+    >
       <header className="board-card__header">
-        <div className="board-card__number">
-          {order.orderNumber != null ? `#${order.orderNumber}` : "Order"}
-        </div>
-        <div className="board-card__meta">
-          <strong>{order.guestName}</strong>
-          {order.spotName && !/karaoke|royal room|reservation/i.test(order.spotName) ? (
-            <span>{order.spotName}</span>
+        <div className={`board-card__name-block${queueLabel ? " board-card__name-block--queued" : ""}`}>
+          <h3 className="board-card__name">{displayName}</h3>
+          {queueLabel ? (
+            <span className="board-card__queue-position" aria-hidden="true">
+              {queueLabel}
+            </span>
           ) : null}
         </div>
-        <span className={`board-badge board-badge--${order.boardStatus}`}>
-          {statusLabel(order.boardStatus)}
-        </span>
-      </header>
-
-      {isLive ? (
-        <ElapsedTimer
-          startIso={order.placedAt}
-          referenceIso={referenceIso}
-          live
-          label="Time since order"
-        />
-      ) : variant === "past" && frozenSeconds != null ? (
-        <div className="board-elapsed board-elapsed--frozen">
-          <span className="board-elapsed__label">Total time</span>
-          <span className="board-elapsed__value">{formatElapsed(frozenSeconds)}</span>
+        <div className="board-card__details">
+          <div className="board-card__meta">
+            {order.orderNumber != null ? <span>Order #{order.orderNumber}</span> : null}
+            {order.spotName && !/karaoke|royal room|reservation/i.test(order.spotName) ? (
+              <span>{order.spotName}</span>
+            ) : null}
+          </div>
+          <span className={`board-badge board-badge--${order.boardStatus}`}>
+            {statusLabel(order.boardStatus)}
+          </span>
         </div>
-      ) : null}
+      </header>
 
       <ul className="board-card__items">
         {order.items.map((item, index) => (
@@ -183,23 +161,6 @@ function OrderCard({
           </li>
         ))}
       </ul>
-
-      <footer className="board-card__footer">
-        {variant === "past" ? (
-          <>
-            {orderedLabel && completedLabel ? (
-              <span>
-                {orderedLabel} → {completedLabel}
-              </span>
-            ) : null}
-          </>
-        ) : (
-          <>
-            {orderedLabel ? <span>Ordered {orderedLabel}</span> : null}
-            {readyLabel ? <span>Est. ready {readyLabel}</span> : null}
-          </>
-        )}
-      </footer>
     </article>
   );
 }
@@ -232,7 +193,9 @@ export function GuestOrderBoard() {
 
   const activeOrders = data?.active ?? [];
   const pastOrders = data?.past ?? [];
-  const preparing = activeOrders.filter((o) => o.boardStatus === "preparing");
+  const preparing = activeOrders
+    .filter((o) => o.boardStatus === "preparing")
+    .sort(compareQueueOrder);
   const ready = activeOrders.filter((o) => o.boardStatus === "ready");
   const scheduled = activeOrders.filter((o) => o.boardStatus === "scheduled");
 
@@ -291,7 +254,7 @@ export function GuestOrderBoard() {
               </h2>
               <div className="board-grid">
                 {ready.map((order) => (
-                  <OrderCard key={order.orderUuid} order={order} referenceIso={data?.refreshedAt ?? null} />
+                  <OrderCard key={order.orderUuid} order={order} />
                 ))}
               </div>
             </section>
@@ -303,8 +266,13 @@ export function GuestOrderBoard() {
                 Being prepared <span className="board-section__count">{preparing.length}</span>
               </h2>
               <div className="board-grid">
-                {preparing.map((order) => (
-                  <OrderCard key={order.orderUuid} order={order} referenceIso={data?.refreshedAt ?? null} />
+                {preparing.map((order, index) => (
+                  <OrderCard
+                    key={order.orderUuid}
+                    order={order}
+                    queuePosition={index + 1}
+                    queueTotal={preparing.length}
+                  />
                 ))}
               </div>
             </section>
@@ -317,7 +285,7 @@ export function GuestOrderBoard() {
               </h2>
               <div className="board-grid">
                 {scheduled.map((order) => (
-                  <OrderCard key={order.orderUuid} order={order} referenceIso={data?.refreshedAt ?? null} />
+                  <OrderCard key={order.orderUuid} order={order} />
                 ))}
               </div>
             </section>
@@ -341,12 +309,7 @@ export function GuestOrderBoard() {
               <p className="board-section__note">Most recent first · last {pastOrders.length} orders</p>
               <div className="board-grid">
                 {pastOrders.map((order) => (
-                  <OrderCard
-                    key={order.orderUuid}
-                    order={order}
-                    referenceIso={data?.refreshedAt ?? null}
-                    variant="past"
-                  />
+                  <OrderCard key={order.orderUuid} order={order} />
                 ))}
               </div>
             </section>

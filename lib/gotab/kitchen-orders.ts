@@ -12,7 +12,7 @@ const KITCHEN_ADDON_CATEGORIES = new Set([
   "Extra Sauces and Cheese Dips",
 ]);
 
-const KITCHEN_DONE_STATUSES = new Set(["DISPATCHED", "PREPARED", "PARTIALED"]);
+const KITCHEN_READY_STATUSES = new Set(["DISPATCHED", "PREPARED"]);
 
 /** Never show on the kitchen board — rooms, karaoke, entertainment, reservations. */
 const NON_KITCHEN_CATEGORIES = new Set([
@@ -192,18 +192,12 @@ function isKitchenMealItem(item: RawItem): boolean {
   return isKitchenItem(item) && !isKitchenAddon(item);
 }
 
-function isItemKitchenDone(item: RawItem): boolean {
-  return KITCHEN_DONE_STATUSES.has(item.status);
+function isItemKitchenReady(item: RawItem): boolean {
+  return KITCHEN_READY_STATUSES.has(item.status);
 }
 
 function getKitchenMealItems(raw: RawOrder): RawItem[] {
   return raw.itemsList.filter((item) => isKitchenMealItem(item));
-}
-
-function isKitchenComplete(raw: RawOrder): boolean {
-  const mealItems = getKitchenMealItems(raw);
-  if (mealItems.length === 0) return false;
-  return mealItems.every((item) => isItemKitchenDone(item));
 }
 
 function isGuestFacingItem(item: RawItem, foodOnly: boolean): boolean {
@@ -247,8 +241,7 @@ function boardStatusFor(
   if (
     mode === "past" ||
     order.status === "DELIVERED" ||
-    order.status === "OFFLINE_DELIVERED" ||
-    isKitchenComplete(order)
+    order.status === "OFFLINE_DELIVERED"
   ) {
     return "completed";
   }
@@ -256,13 +249,13 @@ function boardStatusFor(
 
   const mealItems = getKitchenMealItems(order);
   if (mealItems.length === 0) return "preparing";
-  return mealItems.every((item) => isItemKitchenDone(item)) ? "ready" : "preparing";
+  return mealItems.every((item) => isItemKitchenReady(item)) ? "ready" : "preparing";
 }
 
 function completedAtFor(order: RawOrder, items: RawItem[]): string | null {
   const mealItems = items.filter((item) => isKitchenMealItem(item));
   const sourceItems = mealItems.length > 0 ? mealItems : items;
-  const bumpedItems = sourceItems.filter((item) => isItemKitchenDone(item));
+  const bumpedItems = sourceItems.filter((item) => isItemKitchenReady(item));
   const itemTimes = bumpedItems
     .map((item) => item.dispatched)
     .filter(Boolean) as string[];
@@ -302,10 +295,9 @@ function mapOrder(
   if (items.length === 0) return null;
 
   const placedAt = order.placed || order.scheduled;
-  const kitchenDone = isKitchenComplete(order);
   const boardStatus = boardStatusFor(order, mode);
   const treatAsPast =
-    mode === "past" || kitchenDone || order.status === "DELIVERED" || order.status === "OFFLINE_DELIVERED";
+    mode === "past" || order.status === "DELIVERED" || order.status === "OFFLINE_DELIVERED";
   const completedAt = treatAsPast ? completedAtFor(order, filteredItems) : null;
   const elapsedSeconds =
     treatAsPast && placedAt && completedAt
@@ -408,11 +400,6 @@ export async function fetchGuestKitchenOrders(options?: {
 
   for (const batch of activeBatches) {
     for (const raw of batch) {
-      if (isKitchenComplete(raw)) {
-        const mapped = mapOrder(raw, foodOnly, "past");
-        if (mapped) pastByUuid.set(mapped.orderUuid, mapped);
-        continue;
-      }
       const mapped = mapOrder(raw, foodOnly, "active");
       if (mapped) activeByUuid.set(mapped.orderUuid, mapped);
     }

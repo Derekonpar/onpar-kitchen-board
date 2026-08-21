@@ -4,8 +4,8 @@ import { onParDisplay, boardSans } from "./fonts";
 import "./board.css";
 
 export const metadata: Metadata = {
-  title: "Kitchen Board | On Par Entertainment",
-  description: "Live kitchen food queue for On Par Entertainment.",
+  title: "Kitchen Order Status | On Par Entertainment",
+  description: "Live guest-facing kitchen order status and timing for On Par Entertainment.",
 };
 
 export default function BoardPage() {

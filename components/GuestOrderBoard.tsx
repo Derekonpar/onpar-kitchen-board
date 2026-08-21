@@ -41,38 +41,70 @@ type Payload = {
 
 const REFRESH_MS = 12_000;
 const LOGO_SRC = "/images/on-par-logo.png";
+const CLOCK_FORMATTER = new Intl.DateTimeFormat("en-US", {
+  hour: "numeric",
+  minute: "2-digit",
+  second: "2-digit",
+});
+
+function CurrentClock() {
+  const [now, setNow] = useState<Date | null>(null);
+
+  useEffect(() => {
+    const tick = () => setNow(new Date());
+    tick();
+    const timer = window.setInterval(tick, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  return (
+    <time
+      className="board-clock"
+      dateTime={now?.toISOString()}
+      aria-label={now ? `Current time ${CLOCK_FORMATTER.format(now)}` : "Current time"}
+    >
+      {now ? CLOCK_FORMATTER.format(now) : "\u00A0"}
+    </time>
+  );
+}
 
 function statusLabel(status: GuestKitchenOrder["boardStatus"]): string {
   switch (status) {
     case "ready":
-      return "Ready";
+      return "Ready for pickup";
     case "scheduled":
       return "Scheduled";
     case "completed":
       return "Completed";
     default:
-      return "Preparing";
+      return "In progress";
   }
 }
 
 function ElapsedTimer({
   startIso,
   endIso,
+  referenceIso,
   live = false,
   label,
 }: {
   startIso: string | null;
   endIso?: string | null;
+  referenceIso?: string | null;
   live?: boolean;
   label?: string;
 }) {
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState<number | null>(() => parseGoTabTimestamp(referenceIso));
 
   useEffect(() => {
     if (!live || !startIso) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    const referenceMs = parseGoTabTimestamp(referenceIso);
+    const offsetMs = referenceMs == null ? 0 : referenceMs - Date.now();
+    const tick = () => setNow(Date.now() + offsetMs);
+    tick();
+    const timer = window.setInterval(tick, 1000);
     return () => window.clearInterval(timer);
-  }, [live, startIso]);
+  }, [live, referenceIso, startIso]);
 
   if (!startIso) return null;
 
@@ -85,14 +117,22 @@ function ElapsedTimer({
   const seconds = Math.max(0, Math.floor((endMs - startMs) / 1000));
 
   return (
-    <div className="board-elapsed" aria-live={live ? "polite" : "off"}>
+    <div className="board-elapsed" aria-live="off">
       {label ? <span className="board-elapsed__label">{label}</span> : null}
       <span className="board-elapsed__value">{formatElapsed(seconds)}</span>
     </div>
   );
 }
 
-function OrderCard({ order, variant = "active" }: { order: GuestKitchenOrder; variant?: "active" | "past" }) {
+function OrderCard({
+  order,
+  referenceIso,
+  variant = "active",
+}: {
+  order: GuestKitchenOrder;
+  referenceIso: string | null;
+  variant?: "active" | "past";
+}) {
   const readyLabel = formatLocalTime(order.readyBy);
   const orderedLabel = formatLocalTime(order.placedAt);
   const completedLabel = formatLocalTime(order.completedAt);
@@ -115,13 +155,18 @@ function OrderCard({ order, variant = "active" }: { order: GuestKitchenOrder; va
             <span>{order.spotName}</span>
           ) : null}
         </div>
-        <span className={`board-badge board-badge--${order.boardStatus}`} aria-hidden="true">
+        <span className={`board-badge board-badge--${order.boardStatus}`}>
           {statusLabel(order.boardStatus)}
         </span>
       </header>
 
       {isLive ? (
-        <ElapsedTimer startIso={order.placedAt} live label="Elapsed" />
+        <ElapsedTimer
+          startIso={order.placedAt}
+          referenceIso={referenceIso}
+          live
+          label="Time since order"
+        />
       ) : variant === "past" && frozenSeconds != null ? (
         <div className="board-elapsed board-elapsed--frozen">
           <span className="board-elapsed__label">Total time</span>
@@ -191,38 +236,21 @@ export function GuestOrderBoard() {
   const ready = activeOrders.filter((o) => o.boardStatus === "ready");
   const scheduled = activeOrders.filter((o) => o.boardStatus === "scheduled");
 
-  const visibleCount = tab === "active" ? activeOrders.length : pastOrders.length;
-
   return (
     <div className="board-shell">
       <header className="board-header">
-        <div>
-          <div className="board-brand">
-            <Image
-              src={LOGO_SRC}
-              alt="On Par Entertainment"
-              width={320}
-              height={80}
-              className="board-brand__logo"
-              priority
-            />
-            <h1 className="board-brand__title">Kitchen Queue</h1>
-          </div>
+        <div className="board-brand">
+          <Image
+            src={LOGO_SRC}
+            alt="On Par Entertainment"
+            width={300}
+            height={154}
+            className="board-brand__logo"
+            priority
+          />
+          <h1 className="board-brand__title">Kitchen Queue</h1>
         </div>
-        <div className="board-header__status">
-          {loading && !data ? <span>Connecting…</span> : null}
-          {error ? <span className="board-error">{error}</span> : null}
-          {data ? (
-            <span className="board-sync">
-              {visibleCount} {tab === "active" ? "active" : "completed today"} · refreshed{" "}
-              {new Intl.DateTimeFormat("en-US", {
-                hour: "numeric",
-                minute: "2-digit",
-                second: "2-digit",
-              }).format(new Date(data.refreshedAt))}
-            </span>
-          ) : null}
-        </div>
+        <CurrentClock />
       </header>
 
       <nav className="board-tabs" aria-label="Board views">
@@ -230,6 +258,7 @@ export function GuestOrderBoard() {
           type="button"
           className={`board-tab ${tab === "active" ? "active" : ""}`}
           onClick={() => setTab("active")}
+          aria-pressed={tab === "active"}
         >
           Active
           {activeOrders.length > 0 ? <span className="board-tab__count">{activeOrders.length}</span> : null}
@@ -238,6 +267,7 @@ export function GuestOrderBoard() {
           type="button"
           className={`board-tab ${tab === "past" ? "active" : ""}`}
           onClick={() => setTab("past")}
+          aria-pressed={tab === "past"}
         >
           Past orders
           {pastOrders.length > 0 ? <span className="board-tab__count">{pastOrders.length}</span> : null}
@@ -248,17 +278,20 @@ export function GuestOrderBoard() {
         <>
           {!loading && !error && activeOrders.length === 0 ? (
             <section className="board-empty">
-              <h2>All clear</h2>
-              <p>No active food orders.</p>
+              <span className="board-empty__icon" aria-hidden="true">✓</span>
+              <h2>Kitchen is all caught up</h2>
+              <p>New food orders will appear here automatically.</p>
             </section>
           ) : null}
 
           {ready.length > 0 ? (
             <section className="board-section">
-              <h2 className="board-section__title board-section__title--ready">Ready</h2>
+              <h2 className="board-section__title board-section__title--ready">
+                Ready for pickup <span className="board-section__count">{ready.length}</span>
+              </h2>
               <div className="board-grid">
                 {ready.map((order) => (
-                  <OrderCard key={order.orderUuid} order={order} />
+                  <OrderCard key={order.orderUuid} order={order} referenceIso={data?.refreshedAt ?? null} />
                 ))}
               </div>
             </section>
@@ -266,10 +299,12 @@ export function GuestOrderBoard() {
 
           {preparing.length > 0 ? (
             <section className="board-section">
-              <h2 className="board-section__title">In progress</h2>
+              <h2 className="board-section__title board-section__title--preparing">
+                Being prepared <span className="board-section__count">{preparing.length}</span>
+              </h2>
               <div className="board-grid">
                 {preparing.map((order) => (
-                  <OrderCard key={order.orderUuid} order={order} />
+                  <OrderCard key={order.orderUuid} order={order} referenceIso={data?.refreshedAt ?? null} />
                 ))}
               </div>
             </section>
@@ -277,10 +312,12 @@ export function GuestOrderBoard() {
 
           {scheduled.length > 0 ? (
             <section className="board-section">
-              <h2 className="board-section__title">Scheduled</h2>
+              <h2 className="board-section__title board-section__title--scheduled">
+                Scheduled <span className="board-section__count">{scheduled.length}</span>
+              </h2>
               <div className="board-grid">
                 {scheduled.map((order) => (
-                  <OrderCard key={order.orderUuid} order={order} />
+                  <OrderCard key={order.orderUuid} order={order} referenceIso={data?.refreshedAt ?? null} />
                 ))}
               </div>
             </section>
@@ -290,6 +327,7 @@ export function GuestOrderBoard() {
         <>
           {!loading && !error && pastOrders.length === 0 ? (
             <section className="board-empty">
+              <span className="board-empty__icon board-empty__icon--past" aria-hidden="true">↺</span>
               <h2>No completed orders yet</h2>
               <p>Delivered food orders from today will show up here.</p>
             </section>
@@ -297,17 +335,25 @@ export function GuestOrderBoard() {
 
           {pastOrders.length > 0 ? (
             <section className="board-section">
-              <h2 className="board-section__title">Completed</h2>
+              <h2 className="board-section__title board-section__title--completed">
+                Completed <span className="board-section__count">{pastOrders.length}</span>
+              </h2>
               <p className="board-section__note">Most recent first · last {pastOrders.length} orders</p>
               <div className="board-grid">
                 {pastOrders.map((order) => (
-                  <OrderCard key={order.orderUuid} order={order} variant="past" />
+                  <OrderCard
+                    key={order.orderUuid}
+                    order={order}
+                    referenceIso={data?.refreshedAt ?? null}
+                    variant="past"
+                  />
                 ))}
               </div>
             </section>
           ) : null}
         </>
       )}
+
     </div>
   );
 }

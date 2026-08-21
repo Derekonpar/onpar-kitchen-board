@@ -5,8 +5,6 @@ import { useCallback, useEffect, useState } from "react";
 import { formatGuestDisplayName } from "@/lib/gotab/guest-name";
 import { parseGoTabTimestamp } from "@/lib/gotab/time";
 
-type BoardTab = "active" | "past";
-
 type KitchenOrderItem = {
   name: string;
   quantity: number;
@@ -36,6 +34,7 @@ type Payload = {
 };
 
 const REFRESH_MS = 12_000;
+const MAX_VISIBLE_PREPARING_ORDERS = 10;
 const LOGO_SRC = "/images/on-par-logo.png";
 const CLOCK_FORMATTER = new Intl.DateTimeFormat("en-US", {
   hour: "numeric",
@@ -166,7 +165,6 @@ function OrderCard({
 }
 
 export function GuestOrderBoard() {
-  const [tab, setTab] = useState<BoardTab>("active");
   const [data, setData] = useState<Payload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -192,10 +190,11 @@ export function GuestOrderBoard() {
   }, [load]);
 
   const activeOrders = data?.active ?? [];
-  const pastOrders = data?.past ?? [];
   const preparing = activeOrders
     .filter((o) => o.boardStatus === "preparing")
     .sort(compareQueueOrder);
+  const visiblePreparing = preparing.slice(0, MAX_VISIBLE_PREPARING_ORDERS);
+  const hiddenPreparingCount = preparing.length - visiblePreparing.length;
   const ready = activeOrders.filter((o) => o.boardStatus === "ready");
   const scheduled = activeOrders.filter((o) => o.boardStatus === "scheduled");
 
@@ -216,106 +215,69 @@ export function GuestOrderBoard() {
         <CurrentClock />
       </header>
 
-      <nav className="board-tabs" aria-label="Board views">
-        <button
-          type="button"
-          className={`board-tab ${tab === "active" ? "active" : ""}`}
-          onClick={() => setTab("active")}
-          aria-pressed={tab === "active"}
+      {!loading && !error && activeOrders.length === 0 ? (
+        <section className="board-empty">
+          <span className="board-empty__icon" aria-hidden="true">✓</span>
+          <h2>Kitchen is all caught up</h2>
+          <p>New food orders will appear here automatically.</p>
+        </section>
+      ) : null}
+
+      {ready.length > 0 ? (
+        <section className="board-section">
+          <h2 className="board-section__title board-section__title--ready">
+            Ready for pickup <span className="board-section__count">{ready.length}</span>
+          </h2>
+          <div className="board-grid">
+            {ready.map((order) => (
+              <OrderCard key={order.orderUuid} order={order} />
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {preparing.length > 0 ? (
+        <section className="board-section">
+          <h2 className="board-section__title board-section__title--preparing">
+            Being prepared <span className="board-section__count">{preparing.length}</span>
+          </h2>
+          <div className="board-grid">
+            {visiblePreparing.map((order, index) => (
+              <OrderCard
+                key={order.orderUuid}
+                order={order}
+                queuePosition={index + 1}
+                queueTotal={preparing.length}
+              />
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {scheduled.length > 0 ? (
+        <section className="board-section">
+          <h2 className="board-section__title board-section__title--scheduled">
+            Scheduled <span className="board-section__count">{scheduled.length}</span>
+          </h2>
+          <div className="board-grid">
+            {scheduled.map((order) => (
+              <OrderCard key={order.orderUuid} order={order} />
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {hiddenPreparingCount > 0 ? (
+        <aside
+          className="board-overflow-notice"
+          aria-label={`${hiddenPreparingCount} additional ${hiddenPreparingCount === 1 ? "order is" : "orders are"} being prepared but not shown`}
         >
-          Active
-          {activeOrders.length > 0 ? <span className="board-tab__count">{activeOrders.length}</span> : null}
-        </button>
-        <button
-          type="button"
-          className={`board-tab ${tab === "past" ? "active" : ""}`}
-          onClick={() => setTab("past")}
-          aria-pressed={tab === "past"}
-        >
-          Past orders
-          {pastOrders.length > 0 ? <span className="board-tab__count">{pastOrders.length}</span> : null}
-        </button>
-      </nav>
-
-      {tab === "active" ? (
-        <>
-          {!loading && !error && activeOrders.length === 0 ? (
-            <section className="board-empty">
-              <span className="board-empty__icon" aria-hidden="true">✓</span>
-              <h2>Kitchen is all caught up</h2>
-              <p>New food orders will appear here automatically.</p>
-            </section>
-          ) : null}
-
-          {ready.length > 0 ? (
-            <section className="board-section">
-              <h2 className="board-section__title board-section__title--ready">
-                Ready for pickup <span className="board-section__count">{ready.length}</span>
-              </h2>
-              <div className="board-grid">
-                {ready.map((order) => (
-                  <OrderCard key={order.orderUuid} order={order} />
-                ))}
-              </div>
-            </section>
-          ) : null}
-
-          {preparing.length > 0 ? (
-            <section className="board-section">
-              <h2 className="board-section__title board-section__title--preparing">
-                Being prepared <span className="board-section__count">{preparing.length}</span>
-              </h2>
-              <div className="board-grid">
-                {preparing.map((order, index) => (
-                  <OrderCard
-                    key={order.orderUuid}
-                    order={order}
-                    queuePosition={index + 1}
-                    queueTotal={preparing.length}
-                  />
-                ))}
-              </div>
-            </section>
-          ) : null}
-
-          {scheduled.length > 0 ? (
-            <section className="board-section">
-              <h2 className="board-section__title board-section__title--scheduled">
-                Scheduled <span className="board-section__count">{scheduled.length}</span>
-              </h2>
-              <div className="board-grid">
-                {scheduled.map((order) => (
-                  <OrderCard key={order.orderUuid} order={order} />
-                ))}
-              </div>
-            </section>
-          ) : null}
-        </>
-      ) : (
-        <>
-          {!loading && !error && pastOrders.length === 0 ? (
-            <section className="board-empty">
-              <span className="board-empty__icon board-empty__icon--past" aria-hidden="true">↺</span>
-              <h2>No completed orders yet</h2>
-              <p>Delivered food orders from today will show up here.</p>
-            </section>
-          ) : null}
-
-          {pastOrders.length > 0 ? (
-            <section className="board-section">
-              <h2 className="board-section__title board-section__title--completed">
-                Completed <span className="board-section__count">{pastOrders.length}</span>
-              </h2>
-              <p className="board-section__note">Most recent first · last {pastOrders.length} orders</p>
-              <div className="board-grid">
-                {pastOrders.map((order) => (
-                  <OrderCard key={order.orderUuid} order={order} />
-                ))}
-              </div>
-            </section>
-          ) : null}
-        </>
-      )}
+          <span className="board-overflow-notice__count">+{hiddenPreparingCount}</span>
+          <span>
+            {hiddenPreparingCount === 1 ? "additional order is" : "additional orders are"} being prepared
+          </span>
+        </aside>
+      ) : null}
 
     </div>
   );

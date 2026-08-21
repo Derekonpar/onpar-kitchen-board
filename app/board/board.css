@@ -77,6 +77,7 @@
   line-height: 0.98;
   letter-spacing: -0.035em;
   color: var(--board-text);
+  transform: translateY(clamp(2px, 0.3vw, 4px));
 }
 
 .board-page .board-clock {

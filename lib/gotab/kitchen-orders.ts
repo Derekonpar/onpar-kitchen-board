@@ -5,8 +5,9 @@ import { getGoTabNumericLocationId } from "./location";
 import { elapsedSecondsBetween, parseGoTabTimestamp } from "./time";
 
 const ACTIVE_ORDER_STATUSES = ["SENT", "SCHEDULED", "HELD", "IN_TRANSIT"] as const;
-const PAST_ORDER_STATUSES = ["DELIVERED", "OFFLINE_DELIVERED"] as const;
-const PAST_ORDER_LIMIT = 40;
+const ORDER_PAGE_SIZE = 100;
+const GOTAB_TIME_ZONE = process.env.GOTAB_TIME_ZONE?.trim() || "America/New_York";
+const PAYLOAD_CACHE_MS = 5_000;
 
 /** Add-ons / modifiers on their own KDS line — don't block meal completion. */
 const KITCHEN_ADDON_CATEGORIES = new Set([
@@ -31,6 +32,7 @@ const KITCHEN_ORDERS_QUERY = `query KitchenOrders(
   $locationId: BigInt!
   $fiscalDay: Date!
   $first: Int!
+  $after: Cursor
   $status: OrderStatus!
   $orderBy: [OrdersOrderBy!]!
 ) {
@@ -41,10 +43,14 @@ const KITCHEN_ORDERS_QUERY = `query KitchenOrders(
       status: { equalTo: $status }
     }
     first: $first
-    offset: 0
+    after: $after
     orderBy: $orderBy
   ) {
     totalCount
+    pageInfo {
+      endCursor
+      hasNextPage
+    }
     nodes {
       orderUuid
       name
@@ -61,8 +67,8 @@ const KITCHEN_ORDERS_QUERY = `query KitchenOrders(
         name
       }
       itemsList(
-        first: 30
-        filter: { voided: { equalTo: false }, comped: { equalTo: false } }
+        first: 100
+        filter: { voided: { equalTo: false } }
       ) {
         name
         quantity
@@ -111,6 +117,12 @@ type RawOrder = {
   itemsList: RawItem[];
 };
 
+type RawOrdersConnection = {
+  totalCount: number;
+  nodes: RawOrder[];
+  pageInfo: { endCursor: string | null; hasNextPage: boolean };
+};
+
 export type KitchenOrderItem = {
   name: string;
   quantity: number;
@@ -141,11 +153,22 @@ export type KitchenOrdersPayload = {
   source: "gotab_graphql";
 };
 
+const payloadCache = new Map<
+  string,
+  { expiresAt: number; payload: KitchenOrdersPayload }
+>();
+const payloadRequests = new Map<string, Promise<KitchenOrdersPayload>>();
+
 function fiscalDayIso(date = new Date()): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: GOTAB_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((entry) => entry.type === type)?.value;
+  return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
 function isDepositOrder(order: RawOrder): boolean {
@@ -202,7 +225,7 @@ function getKitchenMealItems(raw: RawOrder): RawItem[] {
 }
 
 function isGuestFacingItem(item: RawItem, foodOnly: boolean): boolean {
-  if (foodOnly) return isKitchenMealItem(item);
+  if (foodOnly) return isKitchenItem(item);
 
   const stream = item.accountingStream?.name?.toLowerCase() || "";
   const category = item.product?.category?.name?.toLowerCase() || "";
@@ -249,8 +272,11 @@ function boardStatusFor(
   if (order.status === "SCHEDULED") return "scheduled";
 
   const mealItems = getKitchenMealItems(order);
-  if (mealItems.length === 0) return "preparing";
-  return mealItems.every((item) => isItemKitchenReady(item)) ? "ready" : "preparing";
+  const readinessItems = mealItems.length > 0
+    ? mealItems
+    : order.itemsList.filter((item) => isKitchenItem(item));
+  if (readinessItems.length === 0) return "preparing";
+  return readinessItems.every((item) => isItemKitchenReady(item)) ? "ready" : "preparing";
 }
 
 function completedAtFor(order: RawOrder, items: RawItem[]): string | null {
@@ -320,35 +346,80 @@ function mapOrder(
   };
 }
 
-async function fetchOrdersForStatusSafe(
-  locationId: string,
-  fiscalDay: string,
-  status: string,
-  options: { first: number; orderBy: "PLACED_ASC" | "CREATED_DESC" },
-): Promise<RawOrder[]> {
-  try {
-    return await fetchOrdersForStatus(locationId, fiscalDay, status, options);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    console.error(`GoTab orders ${status} failed:`, message);
-    return [];
-  }
-}
-
 async function fetchOrdersForStatus(
   locationId: string,
   fiscalDay: string,
   status: string,
-  options: { first: number; orderBy: "PLACED_ASC" | "CREATED_DESC" },
+  options: {
+    maxOrders?: number;
+    orderBy: "PLACED_ASC" | "CREATED_DESC";
+  },
 ): Promise<RawOrder[]> {
-  const data = await gotabGraphQL<{ orders: { nodes: RawOrder[] } }>(KITCHEN_ORDERS_QUERY, {
-    locationId,
-    fiscalDay,
-    first: options.first,
-    status,
-    orderBy: [options.orderBy],
-  });
-  return data.orders?.nodes || [];
+  const ordersByUuid = new Map<string, RawOrder>();
+  let after: string | null = null;
+  let expectedCount: number | null = null;
+  let hasNextPage = true;
+
+  do {
+    const previousCursor: string | null = after;
+    const previousSize: number = ordersByUuid.size;
+    const remaining = options.maxOrders == null
+      ? ORDER_PAGE_SIZE
+      : Math.min(ORDER_PAGE_SIZE, options.maxOrders - ordersByUuid.size);
+    if (remaining <= 0) break;
+
+    const data: { orders: RawOrdersConnection | null } = await gotabGraphQL<{
+      orders: RawOrdersConnection | null;
+    }>(KITCHEN_ORDERS_QUERY, {
+      locationId,
+      fiscalDay,
+      first: remaining,
+      after,
+      status,
+      orderBy: [options.orderBy, "ORDER_UUID_ASC"],
+    });
+
+    if (!data.orders) {
+      throw new Error(`GoTab orders ${status} returned no connection`);
+    }
+
+    const totalCount = Number(data.orders.totalCount);
+    if (!Number.isFinite(totalCount) || totalCount < 0) {
+      throw new Error(`GoTab orders ${status} returned an invalid total count`);
+    }
+
+    expectedCount = Math.min(totalCount, options.maxOrders ?? totalCount);
+    const page = data.orders.nodes || [];
+    for (const order of page) ordersByUuid.set(order.orderUuid, order);
+    hasNextPage = Boolean(data.orders.pageInfo?.hasNextPage);
+    after = data.orders.pageInfo?.endCursor || null;
+
+    if (hasNextPage && !after) {
+      throw new Error(`GoTab orders ${status} omitted its next-page cursor`);
+    }
+
+    if (hasNextPage && after === previousCursor) {
+      throw new Error(`GoTab orders ${status} repeated its page cursor`);
+    }
+
+    if (hasNextPage && ordersByUuid.size === previousSize) {
+      throw new Error(`GoTab orders ${status} made no pagination progress`);
+    }
+
+    if (page.length === 0 && ordersByUuid.size < expectedCount) {
+      throw new Error(
+        `GoTab orders ${status} stopped at ${ordersByUuid.size} of ${expectedCount}`,
+      );
+    }
+  } while (hasNextPage && (expectedCount == null || ordersByUuid.size < expectedCount));
+
+  if (expectedCount != null && ordersByUuid.size < expectedCount) {
+    throw new Error(
+      `GoTab orders ${status} returned ${ordersByUuid.size} of ${expectedCount}`,
+    );
+  }
+
+  return [...ordersByUuid.values()];
 }
 
 function sortActiveOrders(orders: GuestKitchenOrder[]): GuestKitchenOrder[] {
@@ -361,43 +432,26 @@ function sortActiveOrders(orders: GuestKitchenOrder[]): GuestKitchenOrder[] {
   });
 }
 
-function sortPastOrders(orders: GuestKitchenOrder[]): GuestKitchenOrder[] {
-  return [...orders].sort((a, b) => {
-    const aTime = parseGoTabTimestamp(a.completedAt) ?? 0;
-    const bTime = parseGoTabTimestamp(b.completedAt) ?? 0;
-    return bTime - aTime;
-  });
-}
-
-export async function fetchGuestKitchenOrders(options?: {
-  foodOnly?: boolean;
-  fiscalDay?: string;
-}): Promise<KitchenOrdersPayload> {
-  const foodOnly = options?.foodOnly !== false;
-  const fiscalDay = options?.fiscalDay || fiscalDayIso();
+async function fetchGuestKitchenOrdersFresh(
+  foodOnly: boolean,
+  fiscalDay: string,
+): Promise<KitchenOrdersPayload> {
   const locationId = await getGoTabNumericLocationId();
 
-  const [activeBatches, pastBatches] = await Promise.all([
-    Promise.all(
-      ACTIVE_ORDER_STATUSES.map((status) =>
-        fetchOrdersForStatusSafe(locationId, fiscalDay, status, {
-          first: 40,
-          orderBy: "PLACED_ASC",
-        }),
-      ),
+  const activeResults = await Promise.allSettled(
+    ACTIVE_ORDER_STATUSES.map((status) =>
+      fetchOrdersForStatus(locationId, fiscalDay, status, {
+        orderBy: "PLACED_ASC",
+      }),
     ),
-    Promise.all(
-      PAST_ORDER_STATUSES.map((status) =>
-        fetchOrdersForStatusSafe(locationId, fiscalDay, status, {
-          first: PAST_ORDER_LIMIT,
-          orderBy: "CREATED_DESC",
-        }),
-      ),
-    ),
-  ]);
+  );
+  const activeBatches: RawOrder[][] = [];
+  for (const result of activeResults) {
+    if (result.status === "rejected") throw result.reason;
+    activeBatches.push(result.value);
+  }
 
   const activeByUuid = new Map<string, GuestKitchenOrder>();
-  const pastByUuid = new Map<string, GuestKitchenOrder>();
 
   for (const batch of activeBatches) {
     for (const raw of batch) {
@@ -406,24 +460,48 @@ export async function fetchGuestKitchenOrders(options?: {
     }
   }
 
-  for (const batch of pastBatches) {
-    for (const raw of batch) {
-      const mapped = mapOrder(raw, foodOnly, "past");
-      if (mapped) pastByUuid.set(mapped.orderUuid, mapped);
-    }
-  }
-
-  // Don't show delivered orders in both tabs.
-  for (const uuid of pastByUuid.keys()) {
-    activeByUuid.delete(uuid);
-  }
-
   return {
     fiscalDay,
     locationName: null,
     refreshedAt: new Date().toISOString(),
     active: sortActiveOrders([...activeByUuid.values()]),
-    past: sortPastOrders([...pastByUuid.values()]).slice(0, PAST_ORDER_LIMIT),
+    past: [],
     source: "gotab_graphql",
   };
+}
+
+export async function fetchGuestKitchenOrders(options?: {
+  foodOnly?: boolean;
+  fiscalDay?: string;
+}): Promise<KitchenOrdersPayload> {
+  const foodOnly = options?.foodOnly !== false;
+  const fiscalDay = options?.fiscalDay || fiscalDayIso();
+  const cacheKey = `${fiscalDay}:${foodOnly ? "food" : "all"}`;
+  const now = Date.now();
+  for (const [key, entry] of payloadCache) {
+    if (entry.expiresAt <= now) payloadCache.delete(key);
+  }
+  const cached = payloadCache.get(cacheKey);
+
+  if (cached) {
+    return cached.payload;
+  }
+
+  const existingRequest = payloadRequests.get(cacheKey);
+  if (existingRequest) return existingRequest;
+
+  const request = fetchGuestKitchenOrdersFresh(foodOnly, fiscalDay)
+    .then((payload) => {
+      payloadCache.set(cacheKey, {
+        expiresAt: Date.now() + PAYLOAD_CACHE_MS,
+        payload,
+      });
+      return payload;
+    })
+    .finally(() => {
+      payloadRequests.delete(cacheKey);
+    });
+
+  payloadRequests.set(cacheKey, request);
+  return request;
 }

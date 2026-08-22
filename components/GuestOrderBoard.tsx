@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { formatGuestDisplayName } from "@/lib/gotab/guest-name";
 import { parseGoTabTimestamp } from "@/lib/gotab/time";
 
@@ -34,6 +34,7 @@ type Payload = {
 };
 
 const REFRESH_MS = 12_000;
+const REQUEST_TIMEOUT_MS = 10_000;
 const MAX_VISIBLE_PREPARING_ORDERS = 10;
 const LOGO_SRC = "/images/on-par-logo.png";
 const CLOCK_FORMATTER = new Intl.DateTimeFormat("en-US", {
@@ -169,25 +170,58 @@ export function GuestOrderBoard() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const load = useCallback(async () => {
-    try {
-      const res = await fetch("/api/kitchen-orders?foodOnly=true", { cache: "no-store" });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Failed to load orders");
-      setData(json);
-      setError(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Load failed");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    void load();
-    const timer = window.setInterval(() => void load(), REFRESH_MS);
-    return () => window.clearInterval(timer);
-  }, [load]);
+    let stopped = false;
+    let controller: AbortController | null = null;
+    let timer: number | null = null;
+
+    const refresh = async () => {
+      const startedAt = Date.now();
+      const requestController = new AbortController();
+      controller = requestController;
+      const requestTimeout = window.setTimeout(
+        () => requestController.abort(),
+        REQUEST_TIMEOUT_MS,
+      );
+
+      try {
+        const res = await fetch("/api/kitchen-orders?foodOnly=true", {
+          cache: "no-store",
+          signal: requestController.signal,
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error || "Failed to load orders");
+        if (stopped) return;
+        setData(json);
+        setError(null);
+      } catch (err) {
+        if (stopped) return;
+        setError(
+          requestController.signal.aborted
+            ? "Kitchen queue refresh timed out"
+            : err instanceof Error ? err.message : "Load failed",
+        );
+      } finally {
+        window.clearTimeout(requestTimeout);
+        if (!stopped) {
+          setLoading(false);
+          const elapsedMs = Date.now() - startedAt;
+          timer = window.setTimeout(
+            () => void refresh(),
+            Math.max(1_000, REFRESH_MS - elapsedMs),
+          );
+        }
+      }
+    };
+
+    void refresh();
+
+    return () => {
+      stopped = true;
+      if (timer != null) window.clearTimeout(timer);
+      controller?.abort();
+    };
+  }, []);
 
   const activeOrders = data?.active ?? [];
   const preparing = activeOrders
@@ -215,7 +249,30 @@ export function GuestOrderBoard() {
         <CurrentClock />
       </header>
 
-      {!loading && !error && activeOrders.length === 0 ? (
+      {loading && !data ? (
+        <section className="board-empty" role="status">
+          <span className="board-empty__icon" aria-hidden="true">…</span>
+          <h2>Connecting to kitchen queue</h2>
+          <p>Orders will appear automatically.</p>
+        </section>
+      ) : null}
+
+      {!loading && error && !data ? (
+        <section className="board-empty" role="status">
+          <span className="board-empty__icon" aria-hidden="true">!</span>
+          <h2>Kitchen queue is reconnecting</h2>
+          <p>Orders will return automatically.</p>
+        </section>
+      ) : null}
+
+      {error && data ? (
+        <aside className="board-overflow-notice" role="status">
+          <span className="board-overflow-notice__count" aria-hidden="true">!</span>
+          <span>Reconnecting — showing the last update</span>
+        </aside>
+      ) : null}
+
+      {!loading && !error && data && activeOrders.length === 0 ? (
         <section className="board-empty">
           <span className="board-empty__icon" aria-hidden="true">✓</span>
           <h2>Kitchen is all caught up</h2>

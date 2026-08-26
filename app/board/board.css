@@ -207,6 +207,10 @@ body:has(.board-page) nextjs-portal {
   gap: 16px;
 }
 
+.board-page .board-grid--capacity {
+  grid-auto-rows: 1fr;
+}
+
 .board-page .board-card {
   --status-start: #7c3aed;
   --status-mid: #9333ea;
@@ -393,6 +397,14 @@ body:has(.board-page) nextjs-portal {
 }
 
 /* Items */
+.board-page .board-card__order-summary {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .board-page .board-card__items {
   display: grid;
   gap: 6px;
@@ -426,7 +438,13 @@ body:has(.board-page) nextjs-portal {
   font-variant-numeric: tabular-nums;
 }
 
+.board-page .board-item-copy {
+  min-width: 0;
+  grid-column: 2;
+}
+
 .board-page .board-item-name {
+  display: block;
   overflow-wrap: anywhere;
   color: #f5f5f5;
   font-size: clamp(0.86rem, 1.05vw, 0.98rem);
@@ -435,12 +453,34 @@ body:has(.board-page) nextjs-portal {
 }
 
 .board-page .board-item-mod {
-  grid-column: 2;
+  display: block;
+  margin-top: 2px;
   overflow-wrap: anywhere;
   color: var(--board-dim);
   font-size: 0.77rem;
   font-weight: 500;
   line-height: 1.35;
+}
+
+.board-page .board-card__more-items {
+  display: inline-flex;
+  width: fit-content;
+  min-height: 30px;
+  max-width: 100%;
+  margin: auto 0 0;
+  padding: 6px 12px;
+  align-items: center;
+  border: 1px solid rgba(var(--status-rgb), 0.46);
+  border-radius: 7px 999px 999px 7px;
+  background: linear-gradient(135deg, rgba(var(--status-rgb), 0.3), rgba(var(--status-rgb), 0.14));
+  color: #ede9fe;
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.055em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+  box-shadow: 0 8px 20px rgba(var(--status-rgb), 0.12);
 }
 
 /* Full-HD guest displays: keep sparse queues large, then step down to the
@@ -452,7 +492,7 @@ body:has(.board-page) nextjs-portal {
     --capacity-name-height: 107px;
     --capacity-name-size: 3rem;
     --capacity-item-pad-y: 9px;
-    --capacity-card-min-height: auto;
+    --capacity-card-height: 322px;
     --capacity-item-size: 0.98rem;
     --capacity-meta-size: 0.7rem;
     --capacity-badge-size: 0.62rem;
@@ -472,7 +512,8 @@ body:has(.board-page) nextjs-portal {
   }
 
   .board-page .board-grid--capacity > .board-card {
-    min-height: var(--capacity-card-min-height);
+    height: var(--capacity-card-height);
+    min-height: var(--capacity-card-height);
   }
 
   .board-page .board-grid--capacity .board-card__name {
@@ -487,6 +528,13 @@ body:has(.board-page) nextjs-portal {
     font-size: var(--capacity-item-size);
   }
 
+  .board-page .board-grid--capacity .board-item-name,
+  .board-page .board-grid--capacity .board-item-mod {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .board-page .board-grid--capacity .board-card__meta span {
     font-size: var(--capacity-meta-size);
   }
@@ -499,12 +547,89 @@ body:has(.board-page) nextjs-portal {
     font-size: var(--capacity-qty-size);
   }
 
+  .board-page .board-grid--capacity .board-card--item-dense .board-card__details {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+
+  .board-page .board-grid--capacity .board-card--item-dense .board-card__meta {
+    overflow: hidden;
+    flex: 1 1 0;
+    flex-wrap: nowrap;
+    gap: 5px;
+  }
+
+  .board-page .board-grid--capacity .board-card--item-dense .board-card__meta span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .board-page .board-grid--capacity .board-card--item-dense .board-card__order-summary {
+    gap: 6px;
+  }
+
+  .board-page .board-grid--capacity .board-card--item-dense .board-card__items {
+    gap: 4px;
+  }
+
+  .board-page .board-grid--capacity .board-card--item-dense .board-card__items li {
+    gap: 2px 8px;
+    padding: 2px 6px;
+    border-radius: 8px;
+  }
+
+  .board-page .board-grid--capacity .board-card--item-dense .board-item-qty {
+    min-width: 23px;
+    height: 23px;
+    padding-inline: 4px;
+    border-radius: 6px;
+    font-size: 0.68rem;
+  }
+
+  .board-page .board-grid--capacity .board-card--item-dense .board-item-copy {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .board-page .board-grid--capacity .board-card--item-dense .board-item-name,
+  .board-page .board-grid--capacity .board-card--item-dense .board-item-mod {
+    display: inline;
+    overflow: visible;
+    text-overflow: clip;
+    white-space: inherit;
+  }
+
+  .board-page .board-grid--capacity .board-card--item-dense .board-item-name {
+    line-height: 1.15;
+  }
+
+  .board-page .board-grid--capacity .board-card--item-dense .board-item-mod {
+    margin-top: 0;
+    font-size: 0.68rem;
+    line-height: 1.15;
+  }
+
+  .board-page .board-grid--capacity .board-card--item-dense .board-item-mod::before {
+    content: " · ";
+  }
+
+  .board-page .board-grid--capacity .board-card--item-dense .board-card__more-items {
+    min-height: 24px;
+    padding: 4px 8px;
+    flex: 0 0 auto;
+    font-size: 0.62rem;
+  }
+
   .board-page .board-grid--capacity[data-card-count="1"] {
     --capacity-columns: 1;
     --capacity-name-height: 150px;
     --capacity-name-size: 5rem;
     --capacity-item-pad-y: 18px;
-    --capacity-card-min-height: 760px;
+    --capacity-card-height: 760px;
     --capacity-item-size: 1.35rem;
     --capacity-meta-size: 0.9rem;
     --capacity-badge-size: 0.8rem;
@@ -518,7 +643,7 @@ body:has(.board-page) nextjs-portal {
     --capacity-name-height: 144px;
     --capacity-name-size: 4.5rem;
     --capacity-item-pad-y: 17px;
-    --capacity-card-min-height: 720px;
+    --capacity-card-height: 720px;
     --capacity-item-size: 1.2rem;
     --capacity-meta-size: 0.85rem;
     --capacity-badge-size: 0.75rem;
@@ -532,7 +657,7 @@ body:has(.board-page) nextjs-portal {
     --capacity-name-height: 138px;
     --capacity-name-size: 4.1rem;
     --capacity-item-pad-y: 15px;
-    --capacity-card-min-height: 680px;
+    --capacity-card-height: 680px;
     --capacity-item-size: 1.1rem;
     --capacity-meta-size: 0.8rem;
     --capacity-badge-size: 0.7rem;
@@ -546,7 +671,7 @@ body:has(.board-page) nextjs-portal {
     --capacity-name-height: 134px;
     --capacity-name-size: 4rem;
     --capacity-item-pad-y: 14px;
-    --capacity-card-min-height: 380px;
+    --capacity-card-height: 380px;
     --capacity-item-size: 1.05rem;
     --capacity-meta-size: 0.76rem;
     --capacity-badge-size: 0.68rem;
@@ -560,7 +685,7 @@ body:has(.board-page) nextjs-portal {
     --capacity-name-height: 128px;
     --capacity-name-size: 3.7rem;
     --capacity-item-pad-y: 13px;
-    --capacity-card-min-height: 370px;
+    --capacity-card-height: 370px;
     --capacity-item-size: 1.02rem;
     --capacity-meta-size: 0.74rem;
     --capacity-badge-size: 0.66rem;
@@ -574,7 +699,7 @@ body:has(.board-page) nextjs-portal {
     --capacity-name-height: 124px;
     --capacity-name-size: 3.55rem;
     --capacity-item-pad-y: 12px;
-    --capacity-card-min-height: 360px;
+    --capacity-card-height: 360px;
     --capacity-item-size: 1rem;
     --capacity-meta-size: 0.72rem;
     --capacity-badge-size: 0.65rem;
@@ -588,7 +713,7 @@ body:has(.board-page) nextjs-portal {
     --capacity-name-height: 119px;
     --capacity-name-size: 3.35rem;
     --capacity-item-pad-y: 11px;
-    --capacity-card-min-height: 340px;
+    --capacity-card-height: 340px;
     --capacity-item-size: 0.99rem;
     --capacity-meta-size: 0.71rem;
     --capacity-badge-size: 0.64rem;
@@ -602,7 +727,7 @@ body:has(.board-page) nextjs-portal {
     --capacity-name-height: 115px;
     --capacity-name-size: 3.2rem;
     --capacity-item-pad-y: 10px;
-    --capacity-card-min-height: 330px;
+    --capacity-card-height: 330px;
     --queue-rail-width: 92px;
     --queue-rail-size: 2.6rem;
   }
@@ -613,7 +738,7 @@ body:has(.board-page) nextjs-portal {
     --capacity-name-height: 111px;
     --capacity-name-size: 3.08rem;
     --capacity-item-pad-y: 9.25px;
-    --capacity-card-min-height: 270px;
+    --capacity-card-height: 327px;
     --queue-rail-width: 76px;
     --queue-rail-size: 2.15rem;
   }

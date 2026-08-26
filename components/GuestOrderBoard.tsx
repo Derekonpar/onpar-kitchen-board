@@ -36,6 +36,7 @@ type Payload = {
 const REFRESH_MS = 12_000;
 const REQUEST_TIMEOUT_MS = 10_000;
 const MAX_VISIBLE_PREPARING_ORDERS = 10;
+const MAX_VISIBLE_ORDER_ITEMS = 3;
 const LOGO_SRC = "/images/on-par-logo.png";
 const ORDER_FOOD_URL = "https://gotab.io/loc/onparentertainment/menu/food_2";
 const ORDER_FOOD_QR_SRC = "/images/gotab-order-now-qr.svg";
@@ -63,6 +64,9 @@ const PREVIEW_ITEMS: KitchenOrderItem[][] = [
   [
     { name: "Classic Cheeseburger", quantity: 1, status: "preparing", modifiers: "No onion · Add bacon" },
     { name: "Seasoned Fries", quantity: 1, status: "preparing", modifiers: null },
+    { name: "Crispy Onion Rings", quantity: 1, status: "preparing", modifiers: null },
+    { name: "Side Caesar Salad", quantity: 1, status: "preparing", modifiers: "Dressing on the side" },
+    { name: "Chocolate Brownie", quantity: 1, status: "preparing", modifiers: null },
   ],
   [{ name: "Buffalo Chicken Wrap", quantity: 2, status: "preparing", modifiers: "Ranch on the side" }],
   [
@@ -197,9 +201,12 @@ function OrderCard({
       ? { number: queuePosition, suffix: queuePositionSuffix(queuePosition) }
       : null;
   const queueLabel = queueOrdinal ? formatQueuePosition(queueOrdinal.number) : null;
+  const visibleItems = order.items.slice(0, MAX_VISIBLE_ORDER_ITEMS);
+  const hiddenItemCount = Math.max(0, order.items.length - visibleItems.length);
+  const hasDenseItemList = visibleItems.length === MAX_VISIBLE_ORDER_ITEMS;
   return (
     <article
-      className={`board-card board-card--${order.boardStatus}${queueOrdinal ? " board-card--queued" : ""}`}
+      className={`board-card board-card--${order.boardStatus}${queueOrdinal ? " board-card--queued" : ""}${hasDenseItemList ? " board-card--item-dense" : ""}`}
       aria-label={`${displayName}${order.orderNumber != null ? `, order ${order.orderNumber}` : ""}${queuePosition && queueTotal ? `, current preparation queue position ${queuePosition} of ${queueTotal}` : ""}, ${statusLabel(order.boardStatus)}`}
     >
       <header className="board-card__header">
@@ -225,15 +232,30 @@ function OrderCard({
         </div>
       </header>
 
-      <ul className="board-card__items">
-        {order.items.map((item, index) => (
-          <li key={`${item.name}-${index}`}>
-            <span className="board-item-qty">{item.quantity}×</span>
-            <span className="board-item-name">{item.name}</span>
-            {item.modifiers ? <span className="board-item-mod">{item.modifiers}</span> : null}
-          </li>
-        ))}
-      </ul>
+      <div className="board-card__order-summary">
+        <ul className="board-card__items">
+          {visibleItems.map((item, index) => (
+            <li
+              key={`${item.name}-${index}`}
+              aria-label={`${item.quantity} ${item.name}${item.modifiers ? `, ${item.modifiers}` : ""}`}
+            >
+              <span className="board-item-qty">{item.quantity}×</span>
+              <span className="board-item-copy">
+                <span className="board-item-name">{item.name}</span>
+                {item.modifiers ? <span className="board-item-mod">{item.modifiers}</span> : null}
+              </span>
+            </li>
+          ))}
+        </ul>
+        {hiddenItemCount > 0 ? (
+          <p
+            className="board-card__more-items"
+            aria-label={`${hiddenItemCount} more ${hiddenItemCount === 1 ? "item" : "items"} in this order`}
+          >
+            +{hiddenItemCount} more {hiddenItemCount === 1 ? "item" : "items"}
+          </p>
+        ) : null}
+      </div>
     </article>
   );
 }

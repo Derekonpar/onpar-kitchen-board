@@ -37,11 +37,78 @@ const REFRESH_MS = 12_000;
 const REQUEST_TIMEOUT_MS = 10_000;
 const MAX_VISIBLE_PREPARING_ORDERS = 10;
 const LOGO_SRC = "/images/on-par-logo.png";
+const ORDER_FOOD_URL = "https://gotab.io/loc/onparentertainment/menu/food_2";
+const ORDER_FOOD_QR_SRC = "/images/gotab-order-now-qr.svg";
 const CLOCK_FORMATTER = new Intl.DateTimeFormat("en-US", {
   hour: "numeric",
   minute: "2-digit",
   second: "2-digit",
 });
+
+const PREVIEW_GUESTS = [
+  "Christopher Bennett",
+  "Samantha Rivera",
+  "Matthew Johnson",
+  "Taylor Morgan",
+  "Jordan Williams",
+  "Ashley Garcia",
+  "Gregory Thompson",
+  "Sydney Anderson",
+  "Alex Rodriguez",
+  "Morgan Campbell",
+  "Jamie Mitchell",
+] as const;
+
+const PREVIEW_ITEMS: KitchenOrderItem[][] = [
+  [
+    { name: "Classic Cheeseburger", quantity: 1, status: "preparing", modifiers: "No onion · Add bacon" },
+    { name: "Seasoned Fries", quantity: 1, status: "preparing", modifiers: null },
+  ],
+  [{ name: "Buffalo Chicken Wrap", quantity: 2, status: "preparing", modifiers: "Ranch on the side" }],
+  [
+    { name: "Pepperoni Flatbread", quantity: 1, status: "preparing", modifiers: null },
+    { name: "Mozzarella Sticks", quantity: 1, status: "preparing", modifiers: null },
+  ],
+  [{ name: "Chicken Tenders & Fries", quantity: 1, status: "preparing", modifiers: "Honey mustard" }],
+  [
+    { name: "Loaded Nachos", quantity: 1, status: "preparing", modifiers: "No jalapeños" },
+    { name: "Pretzel Bites", quantity: 1, status: "preparing", modifiers: null },
+  ],
+] as const;
+
+function createPreviewPayload(orderCount: number): Payload {
+  const now = Date.now();
+  const active = Array.from({ length: orderCount }, (_, index): GuestKitchenOrder => ({
+    orderUuid: `preview-order-${index + 1}`,
+    orderNumber: 8201 + index,
+    guestName: PREVIEW_GUESTS[index % PREVIEW_GUESTS.length],
+    spotName: `Zone ${String.fromCharCode(65 + (index % 5))}`,
+    status: "preparing",
+    boardStatus: "preparing",
+    placedAt: new Date(now - (orderCount - index) * 60_000).toISOString(),
+    completedAt: null,
+    elapsedSeconds: (orderCount - index) * 60,
+    readyBy: null,
+    items: PREVIEW_ITEMS[index % PREVIEW_ITEMS.length].map((item) => ({ ...item })),
+  }));
+
+  return {
+    fiscalDay: "preview",
+    refreshedAt: new Date(now).toISOString(),
+    active,
+    past: [],
+  };
+}
+
+function getDevelopmentPreviewCount(): number | null {
+  if (process.env.NODE_ENV === "production") return null;
+
+  const rawCount = new URLSearchParams(window.location.search).get("previewCount");
+  if (rawCount == null || rawCount.trim() === "") return null;
+
+  const count = Number(rawCount);
+  return Number.isInteger(count) && count >= 0 && count <= 20 ? count : null;
+}
 
 function CurrentClock() {
   const [now, setNow] = useState<Date | null>(null);
@@ -77,20 +144,24 @@ function statusLabel(status: GuestKitchenOrder["boardStatus"]): string {
   }
 }
 
-function formatQueuePosition(position: number): string {
+function queuePositionSuffix(position: number): string {
   const lastTwoDigits = position % 100;
-  if (lastTwoDigits >= 11 && lastTwoDigits <= 13) return `${position}th`;
+  if (lastTwoDigits >= 11 && lastTwoDigits <= 13) return "th";
 
   switch (position % 10) {
     case 1:
-      return `${position}st`;
+      return "st";
     case 2:
-      return `${position}nd`;
+      return "nd";
     case 3:
-      return `${position}rd`;
+      return "rd";
     default:
-      return `${position}th`;
+      return "th";
   }
+}
+
+function formatQueuePosition(position: number): string {
+  return `${position}${queuePositionSuffix(position)}`;
 }
 
 function compareQueueOrder(a: GuestKitchenOrder, b: GuestKitchenOrder): number {
@@ -121,21 +192,23 @@ function OrderCard({
   queueTotal?: number;
 }) {
   const displayName = formatGuestDisplayName(order.guestName);
-  const queueLabel =
+  const queueOrdinal =
     order.boardStatus === "preparing" && queuePosition
-      ? formatQueuePosition(queuePosition)
+      ? { number: queuePosition, suffix: queuePositionSuffix(queuePosition) }
       : null;
+  const queueLabel = queueOrdinal ? formatQueuePosition(queueOrdinal.number) : null;
   return (
     <article
-      className={`board-card board-card--${order.boardStatus}`}
+      className={`board-card board-card--${order.boardStatus}${queueOrdinal ? " board-card--queued" : ""}`}
       aria-label={`${displayName}${order.orderNumber != null ? `, order ${order.orderNumber}` : ""}${queuePosition && queueTotal ? `, current preparation queue position ${queuePosition} of ${queueTotal}` : ""}, ${statusLabel(order.boardStatus)}`}
     >
       <header className="board-card__header">
         <div className={`board-card__name-block${queueLabel ? " board-card__name-block--queued" : ""}`}>
           <h3 className="board-card__name">{displayName}</h3>
-          {queueLabel ? (
+          {queueOrdinal ? (
             <span className="board-card__queue-position" aria-hidden="true">
-              {queueLabel}
+              <span className="board-card__queue-number">{queueOrdinal.number}</span>
+              <span className="board-card__queue-suffix">{queueOrdinal.suffix}</span>
             </span>
           ) : null}
         </div>
@@ -171,6 +244,14 @@ export function GuestOrderBoard() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const previewCount = getDevelopmentPreviewCount();
+    if (previewCount != null) {
+      setData(createPreviewPayload(previewCount));
+      setError(null);
+      setLoading(false);
+      return;
+    }
+
     let stopped = false;
     let controller: AbortController | null = null;
     let timer: number | null = null;
@@ -273,10 +354,28 @@ export function GuestOrderBoard() {
       ) : null}
 
       {!loading && !error && data && activeOrders.length === 0 ? (
-        <section className="board-empty">
-          <span className="board-empty__icon" aria-hidden="true">✓</span>
-          <h2>Kitchen is all caught up</h2>
-          <p>New food orders will appear here automatically.</p>
+        <section className="board-empty board-order-now" aria-labelledby="order-now-title">
+          <div className="board-order-now__copy">
+            <h2 id="order-now-title">Order now be first in line</h2>
+            <p>Scan to order food</p>
+          </div>
+          <a
+            className="board-order-now__qr-link"
+            href={ORDER_FOOD_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Open the On Par food ordering menu in a new tab"
+          >
+            <Image
+              src={ORDER_FOOD_QR_SRC}
+              alt=""
+              width={410}
+              height={410}
+              className="board-order-now__qr"
+              unoptimized
+              priority
+            />
+          </a>
         </section>
       ) : null}
 
@@ -298,7 +397,10 @@ export function GuestOrderBoard() {
           <h2 className="board-section__title board-section__title--preparing">
             Being prepared <span className="board-section__count">{preparing.length}</span>
           </h2>
-          <div className="board-grid">
+          <div
+            className="board-grid board-grid--capacity"
+            data-card-count={visiblePreparing.length}
+          >
             {visiblePreparing.map((order, index) => (
               <OrderCard
                 key={order.orderUuid}

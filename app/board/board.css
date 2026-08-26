@@ -1,5 +1,9 @@
 /* Guest kitchen queue — waitlist-inspired color, built for distance scanning. */
 
+body:has(.board-page) nextjs-portal {
+  display: none !important;
+}
+
 .board-page {
   --board-bg: #0a0a0a;
   --board-surface: #141414;
@@ -280,8 +284,13 @@
   box-shadow: 0 14px 34px rgba(var(--status-rgb), 0.18);
 }
 
+.board-page .board-card.board-card--queued {
+  padding-right: calc(var(--queue-rail-width, 72px) + 18px);
+}
+
 .board-page .board-card__name-block--queued {
-  padding-right: 82px;
+  position: static;
+  padding-right: 18px;
 }
 
 .board-page .board-card__name {
@@ -303,25 +312,42 @@
 
 .board-page .board-card__queue-position {
   position: absolute;
-  top: 13px;
-  right: 15px;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
   display: inline-flex;
-  min-width: 45px;
-  min-height: 34px;
-  padding: 5px 9px;
+  width: var(--queue-rail-width, 72px);
+  padding: 8px;
   align-items: center;
   justify-content: center;
-  border: 1px solid rgba(255, 255, 255, 0.26);
-  border-radius: 999px;
-  background: rgba(10, 10, 10, 0.26);
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.18);
-  color: #fff;
-  font-size: 0.92rem;
+  border: 0;
+  border-left: 2px solid rgba(255, 255, 255, 0.58);
+  background: linear-gradient(180deg, #f5f3ff, #ddd6fe);
+  box-shadow: -14px 0 32px rgba(0, 0, 0, 0.28);
+  color: #4c1d95;
+  font-size: var(--queue-rail-size, 2rem);
   font-weight: 900;
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.045em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+  writing-mode: horizontal-tb;
+}
+
+.board-page .board-card__queue-number {
+  line-height: 1;
+}
+
+.board-page .board-card__queue-suffix {
+  align-self: center;
+  margin-left: 1px;
+  font-size: 0.45em;
   letter-spacing: -0.02em;
   line-height: 1;
-  white-space: nowrap;
+  text-transform: uppercase;
+  transform: translateY(-0.25em);
 }
 
 .board-page .board-card__details {
@@ -417,6 +443,182 @@
   line-height: 1.35;
 }
 
+/* Full-HD guest displays: keep sparse queues large, then step down to the
+   existing five-column card size as the visible queue reaches ten orders. */
+@media (min-width: 1800px) and (min-height: 900px) {
+  .board-page .board-grid--capacity {
+    --capacity-columns: 5;
+    --capacity-column-gap: 16px;
+    --capacity-name-height: 107px;
+    --capacity-name-size: 3rem;
+    --capacity-item-pad-y: 9px;
+    --capacity-card-min-height: auto;
+    --capacity-item-size: 0.98rem;
+    --capacity-meta-size: 0.7rem;
+    --capacity-badge-size: 0.62rem;
+    --capacity-qty-size: 0.77rem;
+    --queue-rail-width: 72px;
+    --queue-rail-size: 2rem;
+
+    width: 100%;
+    max-width: 100%;
+    margin-inline: 0;
+    grid-template-columns: repeat(var(--capacity-columns), minmax(0, 1fr));
+    column-gap: var(--capacity-column-gap);
+  }
+
+  .board-page .board-grid--capacity .board-card__name-block {
+    height: var(--capacity-name-height);
+  }
+
+  .board-page .board-grid--capacity > .board-card {
+    min-height: var(--capacity-card-min-height);
+  }
+
+  .board-page .board-grid--capacity .board-card__name {
+    font-size: var(--capacity-name-size);
+  }
+
+  .board-page .board-grid--capacity .board-card__items li {
+    padding-block: var(--capacity-item-pad-y);
+  }
+
+  .board-page .board-grid--capacity .board-item-name {
+    font-size: var(--capacity-item-size);
+  }
+
+  .board-page .board-grid--capacity .board-card__meta span {
+    font-size: var(--capacity-meta-size);
+  }
+
+  .board-page .board-grid--capacity .board-badge {
+    font-size: var(--capacity-badge-size);
+  }
+
+  .board-page .board-grid--capacity .board-item-qty {
+    font-size: var(--capacity-qty-size);
+  }
+
+  .board-page .board-grid--capacity[data-card-count="1"] {
+    --capacity-columns: 1;
+    --capacity-name-height: 150px;
+    --capacity-name-size: 5rem;
+    --capacity-item-pad-y: 18px;
+    --capacity-card-min-height: 760px;
+    --capacity-item-size: 1.35rem;
+    --capacity-meta-size: 0.9rem;
+    --capacity-badge-size: 0.8rem;
+    --capacity-qty-size: 1rem;
+    --queue-rail-width: 156px;
+    --queue-rail-size: 4.6rem;
+  }
+
+  .board-page .board-grid--capacity[data-card-count="2"] {
+    --capacity-columns: 2;
+    --capacity-name-height: 144px;
+    --capacity-name-size: 4.5rem;
+    --capacity-item-pad-y: 17px;
+    --capacity-card-min-height: 720px;
+    --capacity-item-size: 1.2rem;
+    --capacity-meta-size: 0.85rem;
+    --capacity-badge-size: 0.75rem;
+    --capacity-qty-size: 0.95rem;
+    --queue-rail-width: 140px;
+    --queue-rail-size: 4rem;
+  }
+
+  .board-page .board-grid--capacity[data-card-count="3"] {
+    --capacity-columns: 3;
+    --capacity-name-height: 138px;
+    --capacity-name-size: 4.1rem;
+    --capacity-item-pad-y: 15px;
+    --capacity-card-min-height: 680px;
+    --capacity-item-size: 1.1rem;
+    --capacity-meta-size: 0.8rem;
+    --capacity-badge-size: 0.7rem;
+    --capacity-qty-size: 0.9rem;
+    --queue-rail-width: 120px;
+    --queue-rail-size: 3.4rem;
+  }
+
+  .board-page .board-grid--capacity[data-card-count="4"] {
+    --capacity-columns: 2;
+    --capacity-name-height: 134px;
+    --capacity-name-size: 4rem;
+    --capacity-item-pad-y: 14px;
+    --capacity-card-min-height: 380px;
+    --capacity-item-size: 1.05rem;
+    --capacity-meta-size: 0.76rem;
+    --capacity-badge-size: 0.68rem;
+    --capacity-qty-size: 0.85rem;
+    --queue-rail-width: 120px;
+    --queue-rail-size: 3.4rem;
+  }
+
+  .board-page .board-grid--capacity[data-card-count="5"] {
+    --capacity-columns: 3;
+    --capacity-name-height: 128px;
+    --capacity-name-size: 3.7rem;
+    --capacity-item-pad-y: 13px;
+    --capacity-card-min-height: 370px;
+    --capacity-item-size: 1.02rem;
+    --capacity-meta-size: 0.74rem;
+    --capacity-badge-size: 0.66rem;
+    --capacity-qty-size: 0.82rem;
+    --queue-rail-width: 104px;
+    --queue-rail-size: 3rem;
+  }
+
+  .board-page .board-grid--capacity[data-card-count="6"] {
+    --capacity-columns: 3;
+    --capacity-name-height: 124px;
+    --capacity-name-size: 3.55rem;
+    --capacity-item-pad-y: 12px;
+    --capacity-card-min-height: 360px;
+    --capacity-item-size: 1rem;
+    --capacity-meta-size: 0.72rem;
+    --capacity-badge-size: 0.65rem;
+    --capacity-qty-size: 0.8rem;
+    --queue-rail-width: 104px;
+    --queue-rail-size: 3rem;
+  }
+
+  .board-page .board-grid--capacity[data-card-count="7"] {
+    --capacity-columns: 4;
+    --capacity-name-height: 119px;
+    --capacity-name-size: 3.35rem;
+    --capacity-item-pad-y: 11px;
+    --capacity-card-min-height: 340px;
+    --capacity-item-size: 0.99rem;
+    --capacity-meta-size: 0.71rem;
+    --capacity-badge-size: 0.64rem;
+    --capacity-qty-size: 0.79rem;
+    --queue-rail-width: 92px;
+    --queue-rail-size: 2.6rem;
+  }
+
+  .board-page .board-grid--capacity[data-card-count="8"] {
+    --capacity-columns: 4;
+    --capacity-name-height: 115px;
+    --capacity-name-size: 3.2rem;
+    --capacity-item-pad-y: 10px;
+    --capacity-card-min-height: 330px;
+    --queue-rail-width: 92px;
+    --queue-rail-size: 2.6rem;
+  }
+
+  .board-page .board-grid--capacity[data-card-count="9"] {
+    --capacity-columns: 5;
+    --capacity-column-gap: 8px;
+    --capacity-name-height: 111px;
+    --capacity-name-size: 3.08rem;
+    --capacity-item-pad-y: 9.25px;
+    --capacity-card-min-height: 270px;
+    --queue-rail-width: 76px;
+    --queue-rail-size: 2.15rem;
+  }
+}
+
 /* Empty state */
 .board-page .board-empty {
   position: relative;
@@ -466,6 +668,68 @@
   font-weight: 500;
 }
 
+.board-page .board-order-now {
+  display: grid;
+  min-height: min(690px, calc(100vh - 190px));
+  padding: clamp(44px, 5vw, 82px) clamp(34px, 6vw, 104px);
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(48px, 8vw, 138px);
+  border-style: solid;
+  background:
+    radial-gradient(circle at 22% 40%, rgba(139, 92, 246, 0.24), transparent 42%),
+    radial-gradient(circle at 86% 68%, rgba(192, 38, 211, 0.15), transparent 40%),
+    rgba(20, 20, 20, 0.86);
+  text-align: left;
+}
+
+.board-page .board-order-now__copy {
+  max-width: 940px;
+}
+
+.board-page .board-order-now h2 {
+  max-width: 12ch;
+  margin: 0;
+  font-size: clamp(3.25rem, 6.2vw, 7rem);
+  font-weight: 900;
+  letter-spacing: -0.055em;
+  line-height: 0.94;
+  text-wrap: balance;
+}
+
+.board-page .board-order-now p {
+  margin-top: clamp(20px, 2.2vw, 32px);
+  color: #ddd6fe;
+  font-size: clamp(1.2rem, 2vw, 1.8rem);
+  font-weight: 800;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+}
+
+.board-page .board-order-now__qr-link {
+  display: block;
+  padding: clamp(16px, 1.6vw, 24px);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  border-radius: clamp(24px, 2.4vw, 34px);
+  background: #fff;
+  box-shadow:
+    0 28px 70px rgba(0, 0, 0, 0.34),
+    0 0 46px rgba(139, 92, 246, 0.18);
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.board-page .board-order-now__qr-link:focus-visible {
+  outline: 4px solid #c4b5fd;
+  outline-offset: 8px;
+}
+
+.board-page .board-order-now__qr {
+  display: block;
+  width: clamp(300px, 22vw, 410px);
+  height: auto;
+  aspect-ratio: 1;
+}
+
 @keyframes board-rise {
   from {
     opacity: 0;
@@ -484,6 +748,24 @@
 
   .board-page .board-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .board-page .board-order-now {
+    min-height: auto;
+    padding: 46px 24px;
+    grid-template-columns: 1fr;
+    justify-items: center;
+    gap: 34px;
+    text-align: center;
+  }
+
+  .board-page .board-order-now h2 {
+    max-width: 14ch;
+    font-size: clamp(2.6rem, 9vw, 4.6rem);
+  }
+
+  .board-page .board-order-now__qr {
+    width: clamp(230px, 54vw, 320px);
   }
 }
 
@@ -541,6 +823,21 @@
   .board-page .board-card__name {
     min-height: auto;
     font-size: 2.25rem;
+  }
+
+  .board-page .board-order-now {
+    padding-inline: 12px;
+  }
+
+  .board-page .board-order-now__qr-link {
+    box-sizing: border-box;
+    width: min(100%, 258px);
+    padding: 12px;
+  }
+
+  .board-page .board-order-now__qr {
+    width: 100%;
+    max-width: 230px;
   }
 }
 

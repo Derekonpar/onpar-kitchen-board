@@ -36,7 +36,7 @@ type Payload = {
 const REFRESH_MS = 12_000;
 const REQUEST_TIMEOUT_MS = 10_000;
 const MAX_VISIBLE_PREPARING_ORDERS = 10;
-const MAX_VISIBLE_ORDER_ITEMS = 3;
+const DENSE_GRID_VISIBLE_ITEM_LIMIT = 3;
 const LOGO_SRC = "/images/on-par-logo.png";
 const ORDER_FOOD_URL = "https://gotab.io/loc/onparentertainment/menu/food_2";
 const ORDER_FOOD_QR_SRC = "/images/gotab-order-now-qr.svg";
@@ -168,6 +168,19 @@ function formatQueuePosition(position: number): string {
   return `${position}${queuePositionSuffix(position)}`;
 }
 
+function visibleItemLimitForQueue(cardCount: number): number {
+  if (cardCount <= 2) return 13;
+  if (cardCount === 3) return 12;
+  if (cardCount === 4) return 5;
+  if (cardCount <= 6) return 4;
+  return DENSE_GRID_VISIBLE_ITEM_LIMIT;
+}
+
+function effectiveVisibleItemLimit(stageLimit: number, itemCount: number): number {
+  // A four-card box can fit five rows or four rows plus the overflow flag.
+  return stageLimit === 5 && itemCount > 5 ? 4 : stageLimit;
+}
+
 function compareQueueOrder(a: GuestKitchenOrder, b: GuestKitchenOrder): number {
   const aPlacedAt = parseGoTabTimestamp(a.placedAt);
   const bPlacedAt = parseGoTabTimestamp(b.placedAt);
@@ -190,10 +203,12 @@ function OrderCard({
   order,
   queuePosition,
   queueTotal,
+  visibleItemLimit = DENSE_GRID_VISIBLE_ITEM_LIMIT,
 }: {
   order: GuestKitchenOrder;
   queuePosition?: number;
   queueTotal?: number;
+  visibleItemLimit?: number;
 }) {
   const displayName = formatGuestDisplayName(order.guestName);
   const queueOrdinal =
@@ -201,12 +216,14 @@ function OrderCard({
       ? { number: queuePosition, suffix: queuePositionSuffix(queuePosition) }
       : null;
   const queueLabel = queueOrdinal ? formatQueuePosition(queueOrdinal.number) : null;
-  const visibleItems = order.items.slice(0, MAX_VISIBLE_ORDER_ITEMS);
+  const effectiveItemLimit = effectiveVisibleItemLimit(visibleItemLimit, order.items.length);
+  const visibleItems = order.items.slice(0, effectiveItemLimit);
   const hiddenItemCount = Math.max(0, order.items.length - visibleItems.length);
-  const hasDenseItemList = visibleItems.length === MAX_VISIBLE_ORDER_ITEMS;
+  const hasDenseItemList = visibleItems.length >= DENSE_GRID_VISIBLE_ITEM_LIMIT;
+  const hasPackedItemList = visibleItems.length >= 10;
   return (
     <article
-      className={`board-card board-card--${order.boardStatus}${queueOrdinal ? " board-card--queued" : ""}${hasDenseItemList ? " board-card--item-dense" : ""}`}
+      className={`board-card board-card--${order.boardStatus}${queueOrdinal ? " board-card--queued" : ""}${hasDenseItemList ? " board-card--item-dense" : ""}${hasPackedItemList ? " board-card--item-packed" : ""}`}
       aria-label={`${displayName}${order.orderNumber != null ? `, order ${order.orderNumber}` : ""}${queuePosition && queueTotal ? `, current preparation queue position ${queuePosition} of ${queueTotal}` : ""}, ${statusLabel(order.boardStatus)}`}
     >
       <header className="board-card__header">
@@ -332,6 +349,7 @@ export function GuestOrderBoard() {
     .sort(compareQueueOrder);
   const visiblePreparing = preparing.slice(0, MAX_VISIBLE_PREPARING_ORDERS);
   const hiddenPreparingCount = preparing.length - visiblePreparing.length;
+  const preparingVisibleItemLimit = visibleItemLimitForQueue(visiblePreparing.length);
   const ready = activeOrders.filter((o) => o.boardStatus === "ready");
   const scheduled = activeOrders.filter((o) => o.boardStatus === "scheduled");
 
@@ -429,6 +447,7 @@ export function GuestOrderBoard() {
                 order={order}
                 queuePosition={index + 1}
                 queueTotal={preparing.length}
+                visibleItemLimit={preparingVisibleItemLimit}
               />
             ))}
           </div>

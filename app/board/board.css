@@ -497,6 +497,16 @@ body:has(.board-page) nextjs-portal {
     --capacity-meta-size: 0.7rem;
     --capacity-badge-size: 0.62rem;
     --capacity-qty-size: 0.77rem;
+    --dense-item-gap: 4px;
+    --dense-item-pad-y: 2px;
+    --dense-item-pad-x: 6px;
+    --dense-qty-height: 23px;
+    --dense-qty-size: 0.68rem;
+    --dense-mod-size: 0.68rem;
+    --dense-more-height: 24px;
+    --dense-more-pad-y: 4px;
+    --dense-more-pad-x: 8px;
+    --dense-more-size: 0.62rem;
     --queue-rail-width: 72px;
     --queue-rail-size: 2rem;
 
@@ -571,21 +581,21 @@ body:has(.board-page) nextjs-portal {
   }
 
   .board-page .board-grid--capacity .board-card--item-dense .board-card__items {
-    gap: 4px;
+    gap: var(--dense-item-gap);
   }
 
   .board-page .board-grid--capacity .board-card--item-dense .board-card__items li {
     gap: 2px 8px;
-    padding: 2px 6px;
+    padding: var(--dense-item-pad-y) var(--dense-item-pad-x);
     border-radius: 8px;
   }
 
   .board-page .board-grid--capacity .board-card--item-dense .board-item-qty {
     min-width: 23px;
-    height: 23px;
+    height: var(--dense-qty-height);
     padding-inline: 4px;
     border-radius: 6px;
-    font-size: 0.68rem;
+    font-size: var(--dense-qty-size);
   }
 
   .board-page .board-grid--capacity .board-card--item-dense .board-item-copy {
@@ -609,7 +619,7 @@ body:has(.board-page) nextjs-portal {
 
   .board-page .board-grid--capacity .board-card--item-dense .board-item-mod {
     margin-top: 0;
-    font-size: 0.68rem;
+    font-size: var(--dense-mod-size);
     line-height: 1.15;
   }
 
@@ -618,10 +628,10 @@ body:has(.board-page) nextjs-portal {
   }
 
   .board-page .board-grid--capacity .board-card--item-dense .board-card__more-items {
-    min-height: 24px;
-    padding: 4px 8px;
+    min-height: var(--dense-more-height);
+    padding: var(--dense-more-pad-y) var(--dense-more-pad-x);
     flex: 0 0 auto;
-    font-size: 0.62rem;
+    font-size: var(--dense-more-size);
   }
 
   .board-page .board-grid--capacity[data-card-count="1"] {
@@ -634,6 +644,15 @@ body:has(.board-page) nextjs-portal {
     --capacity-meta-size: 0.9rem;
     --capacity-badge-size: 0.8rem;
     --capacity-qty-size: 1rem;
+    --dense-item-gap: 8px;
+    --dense-item-pad-y: 8px;
+    --dense-qty-height: 32px;
+    --dense-qty-size: 0.9rem;
+    --dense-mod-size: 0.9rem;
+    --dense-more-height: 30px;
+    --dense-more-pad-y: 6px;
+    --dense-more-pad-x: 10px;
+    --dense-more-size: 0.72rem;
     --queue-rail-width: 156px;
     --queue-rail-size: 4.6rem;
   }
@@ -648,6 +667,15 @@ body:has(.board-page) nextjs-portal {
     --capacity-meta-size: 0.85rem;
     --capacity-badge-size: 0.75rem;
     --capacity-qty-size: 0.95rem;
+    --dense-item-gap: 7px;
+    --dense-item-pad-y: 7px;
+    --dense-qty-height: 30px;
+    --dense-qty-size: 0.84rem;
+    --dense-mod-size: 0.82rem;
+    --dense-more-height: 30px;
+    --dense-more-pad-y: 6px;
+    --dense-more-pad-x: 10px;
+    --dense-more-size: 0.72rem;
     --queue-rail-width: 140px;
     --queue-rail-size: 4rem;
   }
@@ -662,6 +690,15 @@ body:has(.board-page) nextjs-portal {
     --capacity-meta-size: 0.8rem;
     --capacity-badge-size: 0.7rem;
     --capacity-qty-size: 0.9rem;
+    --dense-item-gap: 6px;
+    --dense-item-pad-y: 6px;
+    --dense-qty-height: 28px;
+    --dense-qty-size: 0.8rem;
+    --dense-mod-size: 0.76rem;
+    --dense-more-height: 28px;
+    --dense-more-pad-y: 5px;
+    --dense-more-pad-x: 9px;
+    --dense-more-size: 0.68rem;
     --queue-rail-width: 120px;
     --queue-rail-size: 3.4rem;
   }
@@ -741,6 +778,19 @@ body:has(.board-page) nextjs-portal {
     --capacity-card-height: 327px;
     --queue-rail-width: 76px;
     --queue-rail-size: 2.15rem;
+  }
+
+  .board-page .board-grid--capacity > .board-card--item-packed {
+    --dense-item-gap: 4px;
+    --dense-item-pad-y: 2px;
+    --dense-item-pad-x: 6px;
+    --dense-qty-height: 23px;
+    --dense-qty-size: 0.68rem;
+    --dense-mod-size: 0.68rem;
+    --dense-more-height: 24px;
+    --dense-more-pad-y: 4px;
+    --dense-more-pad-x: 8px;
+    --dense-more-size: 0.62rem;
   }
 }
 

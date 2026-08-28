@@ -80,21 +80,28 @@ const PREVIEW_ITEMS: KitchenOrderItem[][] = [
   ],
 ] as const;
 
-function createPreviewPayload(orderCount: number): Payload {
+function createPreviewPayload(orderCount: number, firstOrderItemCount: number | null = null): Payload {
   const now = Date.now();
-  const active = Array.from({ length: orderCount }, (_, index): GuestKitchenOrder => ({
-    orderUuid: `preview-order-${index + 1}`,
-    orderNumber: 8201 + index,
-    guestName: PREVIEW_GUESTS[index % PREVIEW_GUESTS.length],
-    spotName: `Zone ${String.fromCharCode(65 + (index % 5))}`,
-    status: "preparing",
-    boardStatus: "preparing",
-    placedAt: new Date(now - (orderCount - index) * 60_000).toISOString(),
-    completedAt: null,
-    elapsedSeconds: (orderCount - index) * 60,
-    readyBy: null,
-    items: PREVIEW_ITEMS[index % PREVIEW_ITEMS.length].map((item) => ({ ...item })),
-  }));
+  const active = Array.from({ length: orderCount }, (_, index): GuestKitchenOrder => {
+    const previewItems = PREVIEW_ITEMS[index % PREVIEW_ITEMS.length];
+    const items = index === 0 && firstOrderItemCount != null
+      ? previewItems.slice(0, firstOrderItemCount)
+      : previewItems;
+
+    return {
+      orderUuid: `preview-order-${index + 1}`,
+      orderNumber: 8201 + index,
+      guestName: PREVIEW_GUESTS[index % PREVIEW_GUESTS.length],
+      spotName: `Zone ${String.fromCharCode(65 + (index % 5))}`,
+      status: "preparing",
+      boardStatus: "preparing",
+      placedAt: new Date(now - (orderCount - index) * 60_000).toISOString(),
+      completedAt: null,
+      elapsedSeconds: (orderCount - index) * 60,
+      readyBy: null,
+      items: items.map((item) => ({ ...item })),
+    };
+  });
 
   return {
     fiscalDay: "preview",
@@ -112,6 +119,18 @@ function getDevelopmentPreviewCount(): number | null {
 
   const count = Number(rawCount);
   return Number.isInteger(count) && count >= 0 && count <= 20 ? count : null;
+}
+
+function getDevelopmentPreviewItemCount(): number | null {
+  if (process.env.NODE_ENV === "production") return null;
+
+  const rawCount = new URLSearchParams(window.location.search).get("previewItems");
+  if (rawCount == null || rawCount.trim() === "") return null;
+
+  const count = Number(rawCount);
+  return Number.isInteger(count) && count >= 1 && count <= PREVIEW_ITEMS[0].length
+    ? count
+    : null;
 }
 
 function CurrentClock() {
@@ -168,19 +187,6 @@ function formatQueuePosition(position: number): string {
   return `${position}${queuePositionSuffix(position)}`;
 }
 
-function visibleItemLimitForQueue(cardCount: number): number {
-  if (cardCount <= 2) return 13;
-  if (cardCount === 3) return 12;
-  if (cardCount === 4) return 5;
-  if (cardCount <= 6) return 4;
-  return DENSE_GRID_VISIBLE_ITEM_LIMIT;
-}
-
-function effectiveVisibleItemLimit(stageLimit: number, itemCount: number): number {
-  // A four-card box can fit five rows or four rows plus the overflow flag.
-  return stageLimit === 5 && itemCount > 5 ? 4 : stageLimit;
-}
-
 function compareQueueOrder(a: GuestKitchenOrder, b: GuestKitchenOrder): number {
   const aPlacedAt = parseGoTabTimestamp(a.placedAt);
   const bPlacedAt = parseGoTabTimestamp(b.placedAt);
@@ -203,12 +209,10 @@ function OrderCard({
   order,
   queuePosition,
   queueTotal,
-  visibleItemLimit = DENSE_GRID_VISIBLE_ITEM_LIMIT,
 }: {
   order: GuestKitchenOrder;
   queuePosition?: number;
   queueTotal?: number;
-  visibleItemLimit?: number;
 }) {
   const displayName = formatGuestDisplayName(order.guestName);
   const queueOrdinal =
@@ -216,14 +220,12 @@ function OrderCard({
       ? { number: queuePosition, suffix: queuePositionSuffix(queuePosition) }
       : null;
   const queueLabel = queueOrdinal ? formatQueuePosition(queueOrdinal.number) : null;
-  const effectiveItemLimit = effectiveVisibleItemLimit(visibleItemLimit, order.items.length);
-  const visibleItems = order.items.slice(0, effectiveItemLimit);
+  const visibleItems = order.items.slice(0, DENSE_GRID_VISIBLE_ITEM_LIMIT);
   const hiddenItemCount = Math.max(0, order.items.length - visibleItems.length);
   const hasDenseItemList = visibleItems.length >= DENSE_GRID_VISIBLE_ITEM_LIMIT;
-  const hasPackedItemList = visibleItems.length >= 10;
   return (
     <article
-      className={`board-card board-card--${order.boardStatus}${queueOrdinal ? " board-card--queued" : ""}${hasDenseItemList ? " board-card--item-dense" : ""}${hasPackedItemList ? " board-card--item-packed" : ""}`}
+      className={`board-card board-card--${order.boardStatus}${queueOrdinal ? " board-card--queued" : ""}${hasDenseItemList ? " board-card--item-dense" : ""}`}
       aria-label={`${displayName}${order.orderNumber != null ? `, order ${order.orderNumber}` : ""}${queuePosition && queueTotal ? `, current preparation queue position ${queuePosition} of ${queueTotal}` : ""}, ${statusLabel(order.boardStatus)}`}
     >
       <header className="board-card__header">
@@ -285,7 +287,7 @@ export function GuestOrderBoard() {
   useEffect(() => {
     const previewCount = getDevelopmentPreviewCount();
     if (previewCount != null) {
-      setData(createPreviewPayload(previewCount));
+      setData(createPreviewPayload(previewCount, getDevelopmentPreviewItemCount()));
       setError(null);
       setLoading(false);
       return;
@@ -349,7 +351,6 @@ export function GuestOrderBoard() {
     .sort(compareQueueOrder);
   const visiblePreparing = preparing.slice(0, MAX_VISIBLE_PREPARING_ORDERS);
   const hiddenPreparingCount = preparing.length - visiblePreparing.length;
-  const preparingVisibleItemLimit = visibleItemLimitForQueue(visiblePreparing.length);
   const ready = activeOrders.filter((o) => o.boardStatus === "ready");
   const scheduled = activeOrders.filter((o) => o.boardStatus === "scheduled");
 
@@ -447,7 +448,6 @@ export function GuestOrderBoard() {
                 order={order}
                 queuePosition={index + 1}
                 queueTotal={preparing.length}
-                visibleItemLimit={preparingVisibleItemLimit}
               />
             ))}
           </div>

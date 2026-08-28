@@ -531,7 +531,9 @@ body:has(.board-page) nextjs-portal {
   }
 
   .board-page .board-grid--capacity .board-card__items li {
-    padding-block: var(--capacity-item-pad-y);
+    min-height: var(--capacity-item-row-height, 0);
+    padding: var(--capacity-item-pad-y) var(--capacity-item-pad-x, 10px);
+    align-items: center;
   }
 
   .board-page .board-grid--capacity .board-item-name {
@@ -554,7 +556,13 @@ body:has(.board-page) nextjs-portal {
   }
 
   .board-page .board-grid--capacity .board-item-qty {
+    min-width: var(--capacity-qty-height, 27px);
+    height: var(--capacity-qty-height, 27px);
     font-size: var(--capacity-qty-size);
+  }
+
+  .board-page .board-grid--capacity .board-item-mod {
+    font-size: var(--capacity-mod-size, 0.77rem);
   }
 
   .board-page .board-grid--capacity .board-card--item-dense .board-card__details {
@@ -638,17 +646,22 @@ body:has(.board-page) nextjs-portal {
     --capacity-columns: 1;
     --capacity-name-height: 150px;
     --capacity-name-size: 5rem;
-    --capacity-item-pad-y: 18px;
+    --capacity-item-row-height: 144px;
+    --capacity-item-pad-y: 16px;
+    --capacity-item-pad-x: 24px;
     --capacity-card-height: 760px;
-    --capacity-item-size: 1.35rem;
+    --capacity-item-size: 2.7rem;
+    --capacity-qty-height: 56px;
     --capacity-meta-size: 0.9rem;
     --capacity-badge-size: 0.8rem;
-    --capacity-qty-size: 1rem;
-    --dense-item-gap: 8px;
-    --dense-item-pad-y: 8px;
-    --dense-qty-height: 32px;
-    --dense-qty-size: 0.9rem;
-    --dense-mod-size: 0.9rem;
+    --capacity-qty-size: 1.35rem;
+    --capacity-mod-size: 1.25rem;
+    --dense-item-gap: 12px;
+    --dense-item-pad-y: 16px;
+    --dense-item-pad-x: 24px;
+    --dense-qty-height: 56px;
+    --dense-qty-size: 1.35rem;
+    --dense-mod-size: 1.25rem;
     --dense-more-height: 30px;
     --dense-more-pad-y: 6px;
     --dense-more-pad-x: 10px;
@@ -661,17 +674,22 @@ body:has(.board-page) nextjs-portal {
     --capacity-columns: 2;
     --capacity-name-height: 144px;
     --capacity-name-size: 4.5rem;
-    --capacity-item-pad-y: 17px;
+    --capacity-item-row-height: 128px;
+    --capacity-item-pad-y: 14px;
+    --capacity-item-pad-x: 20px;
     --capacity-card-height: 720px;
-    --capacity-item-size: 1.2rem;
+    --capacity-item-size: 2.3rem;
+    --capacity-qty-height: 50px;
     --capacity-meta-size: 0.85rem;
     --capacity-badge-size: 0.75rem;
-    --capacity-qty-size: 0.95rem;
-    --dense-item-gap: 7px;
-    --dense-item-pad-y: 7px;
-    --dense-qty-height: 30px;
-    --dense-qty-size: 0.84rem;
-    --dense-mod-size: 0.82rem;
+    --capacity-qty-size: 1.2rem;
+    --capacity-mod-size: 1.08rem;
+    --dense-item-gap: 10px;
+    --dense-item-pad-y: 14px;
+    --dense-item-pad-x: 20px;
+    --dense-qty-height: 50px;
+    --dense-qty-size: 1.2rem;
+    --dense-mod-size: 1.08rem;
     --dense-more-height: 30px;
     --dense-more-pad-y: 6px;
     --dense-more-pad-x: 10px;
@@ -684,17 +702,22 @@ body:has(.board-page) nextjs-portal {
     --capacity-columns: 3;
     --capacity-name-height: 138px;
     --capacity-name-size: 4.1rem;
-    --capacity-item-pad-y: 15px;
+    --capacity-item-row-height: 112px;
+    --capacity-item-pad-y: 12px;
+    --capacity-item-pad-x: 16px;
     --capacity-card-height: 680px;
-    --capacity-item-size: 1.1rem;
+    --capacity-item-size: 2rem;
+    --capacity-qty-height: 44px;
     --capacity-meta-size: 0.8rem;
     --capacity-badge-size: 0.7rem;
-    --capacity-qty-size: 0.9rem;
-    --dense-item-gap: 6px;
-    --dense-item-pad-y: 6px;
-    --dense-qty-height: 28px;
-    --dense-qty-size: 0.8rem;
-    --dense-mod-size: 0.76rem;
+    --capacity-qty-size: 1.05rem;
+    --capacity-mod-size: 0.95rem;
+    --dense-item-gap: 8px;
+    --dense-item-pad-y: 12px;
+    --dense-item-pad-x: 16px;
+    --dense-qty-height: 44px;
+    --dense-qty-size: 1.05rem;
+    --dense-mod-size: 0.95rem;
     --dense-more-height: 28px;
     --dense-more-pad-y: 5px;
     --dense-more-pad-x: 9px;
@@ -780,18 +803,6 @@ body:has(.board-page) nextjs-portal {
     --queue-rail-size: 2.15rem;
   }
 
-  .board-page .board-grid--capacity > .board-card--item-packed {
-    --dense-item-gap: 4px;
-    --dense-item-pad-y: 2px;
-    --dense-item-pad-x: 6px;
-    --dense-qty-height: 23px;
-    --dense-qty-size: 0.68rem;
-    --dense-mod-size: 0.68rem;
-    --dense-more-height: 24px;
-    --dense-more-pad-y: 4px;
-    --dense-more-pad-x: 8px;
-    --dense-more-size: 0.62rem;
-  }
 }
 
 /* Empty state */

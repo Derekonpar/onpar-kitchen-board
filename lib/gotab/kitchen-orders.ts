@@ -221,7 +221,9 @@ function isItemKitchenReady(item: RawItem): boolean {
 }
 
 function getKitchenMealItems(raw: RawOrder): RawItem[] {
-  return raw.itemsList.filter((item) => isKitchenMealItem(item));
+  return raw.itemsList.filter(
+    (item) => Number(item.quantity) > 0 && isKitchenMealItem(item),
+  );
 }
 
 function isGuestFacingItem(item: RawItem, foodOnly: boolean): boolean {
@@ -274,7 +276,9 @@ function boardStatusFor(
   const mealItems = getKitchenMealItems(order);
   const readinessItems = mealItems.length > 0
     ? mealItems
-    : order.itemsList.filter((item) => isKitchenItem(item));
+    : order.itemsList.filter(
+        (item) => Number(item.quantity) > 0 && isKitchenItem(item),
+      );
   if (readinessItems.length === 0) return "preparing";
   return readinessItems.every((item) => isItemKitchenReady(item)) ? "ready" : "preparing";
 }
@@ -456,7 +460,12 @@ async function fetchGuestKitchenOrdersFresh(
   for (const batch of activeBatches) {
     for (const raw of batch) {
       const mapped = mapOrder(raw, foodOnly, "active");
-      if (mapped) activeByUuid.set(mapped.orderUuid, mapped);
+      // This screen is the live preparation queue. GoTab can leave an order in
+      // SENT after every real kitchen item has been bumped, so ready tickets
+      // must fall off here instead of lingering on the guest display.
+      if (mapped && mapped.boardStatus !== "ready") {
+        activeByUuid.set(mapped.orderUuid, mapped);
+      }
     }
   }
 

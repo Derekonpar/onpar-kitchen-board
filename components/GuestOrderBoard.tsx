@@ -397,7 +397,7 @@ export function GuestOrderBoard() {
       {!loading && !error && data && activeOrders.length === 0 ? (
         <section className="board-empty board-order-now" aria-labelledby="order-now-title">
           <div className="board-order-now__copy">
-            <h2 id="order-now-title">Order now be first in line</h2>
+            <h2 id="order-now-title">Order food now, be first in line</h2>
             <p>Scan to order food</p>
           </div>
           <a

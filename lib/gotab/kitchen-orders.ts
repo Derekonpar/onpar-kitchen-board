@@ -16,6 +16,12 @@ const KITCHEN_ADDON_CATEGORIES = new Set([
 
 const KITCHEN_READY_STATUSES = new Set(["DISPATCHED", "PREPARED"]);
 
+/** Internal EventHost tickets use this dedicated GoTab spot, never a guest pickup spot. */
+const INTERNAL_EVENT_SPOT_NAMES = new Set(["tripleseat spot"]);
+
+/** EventHost contract/refill products belong on the staff KDS, not the guest queue. */
+const INTERNAL_EVENT_CATEGORIES = new Set(["event food"]);
+
 /** Never show on the kitchen board — rooms, karaoke, entertainment, reservations. */
 const NON_KITCHEN_CATEGORIES = new Set([
   "Karaoke",
@@ -181,6 +187,11 @@ function isDepositOrder(order: RawOrder): boolean {
   });
 }
 
+function isInternalEventOrder(order: RawOrder): boolean {
+  const spotName = order.spot?.name?.trim().toLowerCase() || "";
+  return INTERNAL_EVENT_SPOT_NAMES.has(spotName);
+}
+
 function isKitchenItem(item: RawItem): boolean {
   const stream = item.accountingStream?.name?.toLowerCase() || "";
   const category = String(item.product?.category?.name || "").trim();
@@ -227,10 +238,10 @@ function getKitchenMealItems(raw: RawOrder): RawItem[] {
 }
 
 function isGuestFacingItem(item: RawItem, foodOnly: boolean): boolean {
+  const category = item.product?.category?.name?.trim().toLowerCase() || "";
+  if (INTERNAL_EVENT_CATEGORIES.has(category)) return false;
   if (foodOnly) return isKitchenItem(item);
 
-  const stream = item.accountingStream?.name?.toLowerCase() || "";
-  const category = item.product?.category?.name?.toLowerCase() || "";
   const itemName = item.name.trim().toLowerCase();
 
   if (itemName.includes("deposit")) return false;
@@ -311,7 +322,7 @@ function mapOrder(
   foodOnly: boolean,
   mode: "active" | "past",
 ): GuestKitchenOrder | null {
-  if (isDepositOrder(order)) return null;
+  if (isDepositOrder(order) || isInternalEventOrder(order)) return null;
 
   const filteredItems = order.itemsList.filter((item) => isGuestFacingItem(item, foodOnly));
   const items = filteredItems

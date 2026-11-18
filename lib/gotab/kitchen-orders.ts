@@ -97,7 +97,7 @@ const KITCHEN_ORDERS_QUERY = `query KitchenOrders(
 }`;
 
 type RawItem = {
-  name: string;
+  name: string | null;
   quantity: number;
   status: string;
   dispatched: string | null;
@@ -109,7 +109,7 @@ type RawItem = {
 
 type RawOrder = {
   orderUuid: string;
-  name: string;
+  name: string | null;
   status: string;
   placed: string | null;
   scheduled: string | null;
@@ -177,11 +177,19 @@ function fiscalDayIso(date = new Date()): string {
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
+function cleanText(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function itemDisplayName(item: RawItem): string {
+  return cleanText(item.name) || cleanText(item.product?.name) || "Menu item";
+}
+
 function isDepositOrder(order: RawOrder): boolean {
-  const name = order.name.trim().toLowerCase();
+  const name = cleanText(order.name).toLowerCase();
   if (name.startsWith("deposit")) return true;
   return order.itemsList.every((item) => {
-    const itemName = item.name.trim().toLowerCase();
+    const itemName = itemDisplayName(item).toLowerCase();
     const category = item.product?.category?.name?.toLowerCase() || "";
     return itemName.includes("deposit") || category === "reservations";
   });
@@ -196,12 +204,12 @@ function isKitchenItem(item: RawItem): boolean {
   const stream = item.accountingStream?.name?.toLowerCase() || "";
   const category = String(item.product?.category?.name || "").trim();
   const categoryLower = category.toLowerCase();
-  const itemName = item.name.trim().toLowerCase();
+  const itemName = itemDisplayName(item).toLowerCase();
 
   if (itemName.includes("deposit")) return false;
   if (categoryLower === "reservations") return false;
   if (NON_KITCHEN_CATEGORIES.has(category)) return false;
-  if (NON_KITCHEN_NAME_PATTERN.test(item.name)) return false;
+  if (NON_KITCHEN_NAME_PATTERN.test(itemName)) return false;
   if (stream === "beverage") return false;
   if (categoryLower === "beverage" || categoryLower === "wine" || categoryLower === "soda pop") {
     return false;
@@ -216,7 +224,7 @@ function isKitchenItem(item: RawItem): boolean {
 
 function isKitchenAddon(item: RawItem): boolean {
   const category = String(item.product?.category?.name || "").trim();
-  const name = item.name.trim().toLowerCase();
+  const name = itemDisplayName(item).toLowerCase();
 
   if (KITCHEN_ADDON_CATEGORIES.has(category)) return true;
   if (name.startsWith("extra ")) return true;
@@ -242,7 +250,7 @@ function isGuestFacingItem(item: RawItem, foodOnly: boolean): boolean {
   if (INTERNAL_EVENT_CATEGORIES.has(category)) return false;
   if (foodOnly) return isKitchenItem(item);
 
-  const itemName = item.name.trim().toLowerCase();
+  const itemName = itemDisplayName(item).toLowerCase();
 
   if (itemName.includes("deposit")) return false;
   if (category === "reservations") return false;
@@ -264,8 +272,8 @@ function formatModifiers(value: unknown): string | null {
   return String(value);
 }
 
-function cleanGuestName(raw: string): string {
-  return raw
+function cleanGuestName(raw: string | null | undefined): string {
+  return cleanText(raw)
     .replace(/^deposit\s*-\s*/i, "")
     .replace(/\s*-\s*reservation.*/i, "")
     .trim();
@@ -327,7 +335,7 @@ function mapOrder(
   const filteredItems = order.itemsList.filter((item) => isGuestFacingItem(item, foodOnly));
   const items = filteredItems
     .map((item) => ({
-      name: item.name.trim(),
+      name: itemDisplayName(item),
       quantity: Math.round(Number(item.quantity || 1) * 100) / 100,
       status: item.status,
       modifiers: formatModifiers(item.optionsDisplay),
